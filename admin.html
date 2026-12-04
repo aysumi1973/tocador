@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://api.github.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#26061b">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+<title>Administrar o tocador</title>
+<style>
+.ad h1{margin:0;font-size:clamp(26px,5vw,36px);line-height:1.1}
+.ad p{margin:8px 0 0;color:#e7b9cf}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:0 0 16px}
+.card h2{margin:0 0 10px;font-size:20px}
+.card ol{margin:8px 0 0;padding-left:22px}.card li{margin:4px 0}
+.fld{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.fld input[type=password],.fld input[type=text]{flex:1 1 220px;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:16px}
+.ok{color:light-dark(#1d7a46,#6fe0a0);font-weight:600}.err{color:var(--hot);font-weight:600}
+.meter{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:8px}.meter i{display:block;height:100%;background:var(--wine)}
+.pl{border-top:1px solid var(--line);padding:10px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pl b{flex:1}
+.hide{display:none!important}
+.sm{font-size:14px;color:var(--mut)}
+#prog{display:none;margin-top:12px}
+#prog .m{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:8px}
+#prog .m i{display:block;height:100%;width:0;background:var(--wine);transition:width .2s}
+</style>
+</head>
+<body>
+<section class="band deck ad"><div class="wrap">
+ <h1>Área do administrador</h1>
+ <p>Aqui você coloca, renomeia e apaga as músicas oficiais e monta as listas que todos veem. <a href="./" style="color:var(--sun)">Voltar ao tocador</a></p>
+</div></section>
+
+<main class="band"><div class="wrap">
+
+ <div class="card" id="login">
+  <h2>Entrar</h2>
+  <p style="margin:0">Para mexer nas músicas, este aparelho precisa de uma <b>chave de acesso</b> do seu GitHub. Você cria uma vez só:</p>
+  <ol>
+   <li>Abra <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">a página de chaves do GitHub</a>.</li>
+   <li>Em <b>Token name</b>, escreva "Tocador". Em <b>Expiration</b>, escolha 1 ano.</li>
+   <li>Em <b>Repository access</b>, escolha <b>Only select repositories</b> e marque só o <b>tocador</b>.</li>
+   <li>Em <b>Permissions</b>, abra <b>Repository permissions</b>, procure <b>Contents</b> e escolha <b>Read and write</b>. Não mude mais nada.</li>
+   <li>Toque em <b>Generate token</b>, copie a chave (começa com <code>github_pat_</code>) e cole abaixo.</li>
+  </ol>
+  <div class="fld"><input type="password" id="tok" placeholder="Cole a chave aqui" autocomplete="off" aria-label="Chave de acesso"><button class="act" id="enter">Entrar</button></div>
+  <label class="chk" style="border:0"><input type="checkbox" id="remember" checked> Lembrar neste aparelho</label>
+  <p class="sm">A chave fica guardada só neste aparelho e só fala direto com o GitHub. Nunca mande essa chave para ninguém. Se perder o celular, apague a chave no GitHub, na mesma página onde ela foi criada.</p>
+  <p id="loginMsg"></p>
+ </div>
+
+ <div id="panel" class="hide">
+  <div class="card">
+   <h2>Nome do tocador</h2>
+   <div class="fld"><input type="text" id="name" maxlength="60" aria-label="Nome do tocador"><button class="act lt" id="saveName">Salvar nome</button></div>
+  </div>
+
+  <div class="card">
+   <h2>Músicas oficiais</h2>
+   <p class="sm" style="margin:0">Escolha os MP3 baixados do Suno. Arquivos WAV são convertidos aqui mesmo para um formato mais leve. Em cerca de 1 minuto, as músicas aparecem para todos.</p>
+   <div class="fld"><button class="act" id="addBtn">Adicionar músicas</button><input type="file" id="file" accept=".mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/x-wav,audio/mp4" multiple hidden></div>
+   <div id="prog"><div id="progT"></div><div class="m"><i id="progM"></i></div></div>
+   <p class="sm" id="space"></p><div class="meter"><i id="spaceM" style="width:0"></i></div>
+   <ul class="list" id="list" style="margin-top:14px"></ul>
+   <div class="empty" id="empty">Nenhuma música ainda.</div>
+  </div>
+
+  <div class="card">
+   <h2>Listas oficiais</h2>
+   <p class="sm" style="margin:0">Todos veem estas listas. Cada pessoa também pode criar as listas dela no próprio celular.</p>
+   <div class="fld"><button class="act lt" id="newPl">+ Nova lista</button></div>
+   <div id="pls" style="margin-top:10px"></div>
+  </div>
+
+  <p class="sm">Conectado ao repositório <b id="repoName"></b>. <button class="act lt" id="logout">Sair deste aparelho</button></p>
+ </div>
+</div></main>
+
+<dialog id="dlg"><form method="dialog" id="dlgF"><h3 id="dlgH"></h3><div id="dlgB"></div><div class="dlb"><button type="button" class="act lt" id="dlgNo">Cancelar</button><button class="act" id="dlgOk">OK</button></div></form></dialog>
+<div id="toast" role="status"></div>
+<svg width="0" height="0" style="position:absolute">
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 5l7 8h-5v6h-4v-6H5z"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 19l-7-8h5V5h4v6h5z"/></symbol>
+</svg>
+<script src="admin.js"></script>
+</body>
+</html>

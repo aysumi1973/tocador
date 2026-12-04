@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#26061b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tocador">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+<title>Tocador</title>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4.5" height="14" rx="1.2"/><rect x="13.5" y="5" width="4.5" height="14" rx="1.2"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="M5 6.2v11.6a1 1 0 0 0 1.55.83L15 13v4.5a1 1 0 0 0 2 0v-11a1 1 0 0 0-2 0V11L6.55 5.37A1 1 0 0 0 5 6.2z"/></symbol>
+<symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 6.2v11.6a1 1 0 0 1-1.55.83L9 13v4.5a1 1 0 0 1-2 0v-11a1 1 0 0 1 2 0V11l8.45-5.63A1 1 0 0 1 19 6.2z"/></symbol>
+<symbol id="i-shuf" viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.2l-7 8H4v-2h3l7-8h3V3zm0 10l4 4-4 4v-3h-3l-2.3-2.6 1.3-1.5 1.9 2.1H17v-3zM4 6h3.8l2.4 2.7-1.3 1.5L7 8H4V6z"/></symbol>
+<symbol id="i-rep" viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 5l7 8h-5v6h-4v-6H5z"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 19l-7-8h5V5h4v6h5z"/></symbol>
+</svg>
+
+<section class="band deck">
+ <div class="wrap">
+  <div class="top">
+   <div class="st"><span id="stName">Tocador</span></div>
+   <button class="pill" id="eqBtn">Equalizador</button><button class="pill y" id="carBtn">Modo carro</button>
+  </div>
+  <div class="now">
+   <div><h1 id="nowT">Escolha uma música</h1><p id="nowS">Toque em qualquer faixa da lista para começar.</p></div>
+  </div>
+  <div class="vu" id="vuBox" title="Toque para trocar o estilo"><canvas id="vu" aria-hidden="true"></canvas></div>
+  <div class="vs" id="vs" role="group" aria-label="Estilo do medidor"></div>
+  <div class="seek"><span id="tCur">0:00</span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Posição da música"><span id="tDur">0:00</span></div>
+  <div class="ctl">
+   <button class="ib" id="bShuf" aria-label="Aleatório" aria-pressed="false"><svg><use href="#i-shuf"/></svg></button>
+   <button class="ib" id="bPrev" aria-label="Anterior"><svg><use href="#i-prev"/></svg></button>
+   <button class="ib big" id="bPlay" aria-label="Tocar"><svg><use href="#i-play"/></svg></button>
+   <button class="ib" id="bNext" aria-label="Próxima"><svg><use href="#i-next"/></svg></button>
+   <button class="ib" id="bRep" aria-label="Repetir: desligado"><svg><use href="#i-rep"/></svg><small id="repTag"></small></button>
+  </div>
+ </div>
+</section>
+
+<main class="band" style="padding-top:22px">
+ <div class="wrap">
+  <div class="tabs" id="tabs" role="toolbar" aria-label="Listas"></div>
+  <div class="bar">
+   <input type="search" id="q" placeholder="Buscar música" aria-label="Buscar música">
+   <button class="act lt" id="inst">Instalar app</button>
+  </div>
+  <input type="file" id="mineFile" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" multiple hidden>
+  <div class="lh" id="lh"></div>
+  <ul class="list" id="list"></ul>
+  <div class="empty" id="empty">Carregando músicas…</div>
+  <div class="foot">
+   <details><summary>Como instalar e privacidade</summary>
+    <p><b>Instalar no Android:</b> no Chrome, toque nos três pontinhos e escolha "Instalar app" ou "Adicionar à tela inicial".<br>
+    <b>Instalar no iPhone:</b> no Safari, toque em Compartilhar e escolha "Adicionar à Tela de Início".</p>
+    <p><b>Privacidade:</b> este tocador não pede conta, não coleta dados e não usa rastreadores. As músicas que você coloca do seu celular, suas listas e o equalizador ficam guardados só neste aparelho. Ninguém mais vê. Se você limpar os dados do navegador, eles são apagados.</p>
+    <p><a href="admin.html" rel="nofollow">Área do administrador</a></p>
+   </details>
+  </div>
+ </div>
+</main>
+
+<div class="eqv" id="eqv" role="dialog" aria-label="Equalizador"><div class="eqw">
+ <div class="eh"><h2>Equalizador</h2><label class="sw"><input type="checkbox" id="eqOn"> Ligado</label><button class="pill" id="eqX">Fechar</button></div>
+ <div class="ec"><canvas id="eqc" aria-hidden="true"></canvas></div>
+ <div class="es" id="es"></div>
+ <div class="ep" id="ep" role="group" aria-label="Predefinições"></div>
+ <p class="en" id="eqNote">Arraste cada faixa para cima para reforçar ou para baixo para suavizar. A configuração fica salva neste aparelho.</p>
+</div></div>
+<div id="car" role="dialog" aria-label="Modo carro">
+ <div style="display:flex;justify-content:space-between;align-items:center"><span id="carSt" style="font-weight:600;color:#e7b9cf"></span><button class="pill" id="carX">Sair</button></div>
+ <div class="ct"><h2 id="carT">Escolha uma música</h2><div id="carS" style="color:#e7b9cf;font-size:18px"></div></div>
+ <div class="cp"><i id="carP"></i></div>
+ <div class="cm">
+  <button id="cPrev" aria-label="Anterior"><svg><use href="#i-prev"/></svg></button>
+  <button id="cPlay" class="pp" aria-label="Tocar"><svg><use href="#i-play"/></svg></button>
+  <button id="cNext" aria-label="Próxima"><svg><use href="#i-next"/></svg></button>
+ </div>
+</div>
+
+<dialog id="dlg"><form method="dialog" id="dlgF"><h3 id="dlgH"></h3><div id="dlgB"></div><div class="dlb"><button type="button" class="act lt" id="dlgNo">Cancelar</button><button class="act" id="dlgOk">OK</button></div></form></dialog>
+<div id="toast" role="status"></div>
+<audio id="au" preload="auto"></audio>
+<script src="app.js"></script>
+</body>
+</html>
