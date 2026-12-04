@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://api.github.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://api.github.com https://cdn.jsdelivr.net/npm/ https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob: https://cdn.jsdelivr.net/npm/; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#26061b">
@@ -85,9 +85,20 @@
  <div id="lyStep1">
   <p class="en" style="margin-bottom:8px">Cole a letra abaixo, uma linha por verso. Marcações do Suno como [Verse] e [Chorus] são ignoradas. Se tiver um arquivo .lrc pronto, abra-o.</p>
   <textarea id="lyTxt" rows="12" style="width:100%;border-radius:12px;padding:12px;font-size:16px;border:0;background:#12030d;color:var(--rose)"></textarea>
-  <div class="fld"><button class="pill y" id="lySync">Marcar no ritmo</button><button class="pill" id="lyFileB">Abrir arquivo .lrc</button><button class="pill" id="lyPlain">Salvar sem sincronizar</button><button class="pill" id="lyDel" style="color:#ff9a90">Apagar letra</button></div>
+  <div class="fld"><button class="pill y" id="lyAuto">Sincronizar automaticamente</button><button class="pill" id="lySync">Marcar à mão</button><button class="pill" id="lyFileB">Abrir arquivo .lrc</button><button class="pill" id="lyPlain">Salvar sem sincronizar</button><button class="pill" id="lyDel" style="color:#ff9a90">Apagar letra</button></div>
   <input type="file" id="lyFile" accept=".lrc,.txt,text/plain" hidden>
   <p class="en" id="lyInfo"></p>
+ </div>
+ <div id="lyStep3" class="hide">
+  <p class="en" id="lyAutoMsg">Preparando…</p>
+  <div class="meter" style="margin:8px 0 12px"><i id="lyAutoBar" style="width:0;background:var(--sun);transition:width .3s"></i></div>
+  <div id="lyReview" class="hide">
+   <p class="en" id="lyConf"></p>
+   <ol class="lyl" id="lyRevL" style="padding-bottom:20px;max-height:42vh;overflow:auto"></ol>
+   <div class="fld"><button class="pill" id="lyRevPlay">Ouvir para conferir</button><button class="pill y" id="lyRevSave">Salvar letra sincronizada</button><button class="pill" id="lyRevManual">Ajustar à mão</button></div>
+   <p class="en">Toque num verso para ouvir a partir dele.</p>
+  </div>
+  <div class="fld"><button class="pill" id="lyAutoCancel">Voltar</button></div>
  </div>
  <div id="lyStep2" class="hide">
   <p class="en">Toque em <b>Começar</b>. Quando cada verso começar a ser cantado, toque em <b>Próxima linha</b>. Errou? Toque em <b>Voltar</b>, que a música volta um pouco.</p>
