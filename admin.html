@@ -80,6 +80,27 @@
  </div>
 </div></main>
 
+<div class="eqv" id="lyE" role="dialog" aria-label="Letra da música"><div class="eqw">
+ <div class="eh"><h2 id="lyET">Letra</h2><button class="pill" id="lyEX">Fechar</button></div>
+ <div id="lyStep1">
+  <p class="en" style="margin-bottom:8px">Cole a letra abaixo, uma linha por verso. Marcações do Suno como [Verse] e [Chorus] são ignoradas. Se tiver um arquivo .lrc pronto, abra-o.</p>
+  <textarea id="lyTxt" rows="12" style="width:100%;border-radius:12px;padding:12px;font-size:16px;border:0;background:#12030d;color:var(--rose)"></textarea>
+  <div class="fld"><button class="pill y" id="lySync">Marcar no ritmo</button><button class="pill" id="lyFileB">Abrir arquivo .lrc</button><button class="pill" id="lyPlain">Salvar sem sincronizar</button><button class="pill" id="lyDel" style="color:#ff9a90">Apagar letra</button></div>
+  <input type="file" id="lyFile" accept=".lrc,.txt,text/plain" hidden>
+  <p class="en" id="lyInfo"></p>
+ </div>
+ <div id="lyStep2" class="hide">
+  <p class="en">Toque em <b>Começar</b>. Quando cada verso começar a ser cantado, toque em <b>Próxima linha</b>. Errou? Toque em <b>Voltar</b>, que a música volta um pouco.</p>
+  <ol class="lyl" id="lyMarks" style="padding-bottom:20px;max-height:38vh;overflow:auto"></ol>
+  <div class="seek"><span id="lyCur">0:00</span><div class="meter" style="margin:0"><i id="lyBar" style="width:0;background:var(--sun)"></i></div><span id="lyDur">0:00</span></div>
+  <div style="display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:12px">
+   <button class="pill" id="lyBack" style="min-height:64px">Voltar</button>
+   <button class="pill y" id="lyNext" style="min-height:64px;font-size:20px">Começar</button>
+  </div>
+  <div class="fld"><button class="pill" id="lyCancel">Cancelar</button><button class="pill y hide" id="lySave">Salvar letra sincronizada</button></div>
+ </div>
+ <audio id="lyAu" preload="auto"></audio>
+</div></div>
 <dialog id="dlg"><form method="dialog" id="dlgF"><h3 id="dlgH"></h3><div id="dlgB"></div><div class="dlb"><button type="button" class="act lt" id="dlgNo">Cancelar</button><button class="act" id="dlgOk">OK</button></div></form></dialog>
 <div id="toast" role="status"></div>
 <svg width="0" height="0" style="position:absolute">

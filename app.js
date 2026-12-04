@@ -25,7 +25,7 @@ const urls={};
 const mineUrl=m=>urls[m.id]||(urls[m.id]=URL.createObjectURL(m.blob));
 
 /* ---------- unified track list ---------- */
-const offT=()=>off.tracks.map(t=>({id:'o:'+t.id,title:t.title,dur:t.dur,added:t.added,src:'musicas/'+encodeURIComponent(t.file),mine:false}));
+const offT=()=>off.tracks.map(t=>({id:'o:'+t.id,title:t.title,dur:t.dur,added:t.added,src:'musicas/'+encodeURIComponent(t.file),lyrics:t.lyrics?'musicas/'+encodeURIComponent(t.lyrics)+'?v='+(t.lv||0):'',mine:false}));
 const mineT=()=>mine.map(m=>({id:'m:'+m.id,title:m.title,dur:m.dur,added:m.added,mine:true,raw:m}));
 let ALL=[];
 const rebuild=()=>{ALL=[...offT(),...mineT()]};
@@ -91,7 +91,7 @@ function load(go){
  const t=byId(queue[qi]);if(!t){stop();return}
  au.src=t.mine?mineUrl(t.raw):t.src;
  if(go)au.play().catch(()=>toast('Toque em ▶ para tocar.'));
- updNow();
+ lyLoad(t);updNow();
 }
 function stop(){au.pause();updNow()}
 function next(auto){
@@ -150,7 +150,7 @@ $('#carBtn').onclick=async()=>{$('#car').classList.add('s');$('#carSt').textCont
  try{await document.documentElement.requestFullscreen()}catch(e){}getWake()};
 $('#carX').onclick=()=>{$('#car').classList.remove('s');try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}try{wake&&wake.release()}catch(e){}wake=null};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('#car').classList.contains('s'))getWake()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#eqv').classList.remove('s')}if(e.target.tagName==='INPUT'||$('#dlg').open)return;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#eqv').classList.remove('s');$('#lyv').classList.remove('s')}if(e.target.tagName==='INPUT'||$('#dlg').open)return;
  if(e.code==='Space'){e.preventDefault();toggle()}else if(e.key==='ArrowRight'&&e.shiftKey)next(false);else if(e.key==='ArrowLeft'&&e.shiftKey)prev()});
 
 /* ---------- list events ---------- */
@@ -394,9 +394,55 @@ function vuTick(now){
 }
 requestAnimationFrame(vuTick);
 
+
+/* ---------- synced lyrics (LRC) ---------- */
+const LY={id:null,lines:[],timed:false,cur:-2,cache:{}};
+function parseLrc(txt){
+ const out=[];let timed=false,off=0;
+ for(const raw of String(txt).split(/\r?\n/)){
+  const mo=raw.match(/^\[offset:([+-]?\d+)\]/i);if(mo){off=+mo[1]/1000;continue}
+  const tags=[...raw.matchAll(/\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]/g)];
+  const text=raw.replace(/\[[^\]]*\]/g,'').trim();
+  if(tags.length){timed=true;for(const m of tags)out.push({t:+m[1]*60+parseFloat(m[2].replace(':','.'))-off,text})}
+  else if(text&&!/^\[.*\]$/.test(raw.trim()))out.push({t:null,text});
+ }
+ if(timed)return{timed:true,lines:out.filter(l=>l.t!==null).sort((a,b)=>a.t-b.t)};
+ return{timed:false,lines:out};
+}
+async function lyLoad(t){
+ LY.id=t.id;LY.lines=[];LY.timed=false;LY.cur=-2;lyShow();
+ if(!t.lyrics)return;
+ try{
+  const txt=LY.cache[t.lyrics]||(LY.cache[t.lyrics]=await (await fetch(t.lyrics)).text());
+  if(LY.id!==t.id)return;
+  Object.assign(LY,parseLrc(txt));LY.cur=-2;lyShow();lyTick();
+ }catch(e){}
+}
+function lyShow(){
+ const has=LY.lines.length>0;$('#ly').hidden=!has;$('#carL').textContent='';
+ $('#lyl').innerHTML=LY.lines.map((l,i)=>`<li data-i="${i}">${esc(l.text)||'♪'}</li>`).join('');
+ if(has&&!LY.timed){$('#lyP').textContent='';$('#lyC').textContent=LY.lines[0].text;$('#lyN').textContent=(LY.lines[1]||{}).text||'';}
+}
+function lyTick(){
+ if(!LY.timed||!LY.lines.length)return;
+ const ct=au.currentTime+0.15;let i=-1;
+ for(let k=0;k<LY.lines.length;k++){if(LY.lines[k].t<=ct)i=k;else break}
+ if(i===LY.cur)return;LY.cur=i;
+ const L=k=>(LY.lines[k]&&LY.lines[k].text)||(LY.lines[k]?'♪':'');
+ $('#lyP').textContent=i>0?L(i-1):'';$('#lyC').textContent=i>=0?L(i):'♪';$('#lyN').textContent=L(i+1);
+ $('#carL').textContent=i>=0?L(i):'';
+ const items=$('#lyl').children;
+ for(let k=0;k<items.length;k++){items[k].className=k===i?'on':k<i?'done':''}
+ if($('#lyv').classList.contains('s')&&items[i])items[i].scrollIntoView({block:'center',behavior:reduce.matches?'auto':'smooth'});
+}
+au.addEventListener('timeupdate',lyTick);au.addEventListener('seeked',()=>{LY.cur=-2;lyTick()});
+$('#ly').onclick=()=>{const t=byId(queue[qi]);$('#lyvT').textContent=t?t.title:'Letra';$('#lyv').classList.add('s');LY.cur=-2;lyTick()};
+$('#lyX').onclick=()=>$('#lyv').classList.remove('s');
+$('#lyl').addEventListener('click',e=>{const li=e.target.closest('li');if(!li||!LY.timed)return;const l=LY.lines[+li.dataset.i];if(l&&isFinite(l.t))au.currentTime=Math.max(0,l.t)});
+
 /* ---------- official catalog: published by the admin, read by everyone ---------- */
 const validCat=c=>c&&Array.isArray(c.tracks)?{name:typeof c.name==='string'&&c.name?c.name:'Tocador',
- tracks:c.tracks.filter(t=>t&&typeof t.id==='string'&&typeof t.file==='string'&&/^[\w.-]+$/.test(t.file)).map(t=>({id:t.id,file:t.file,title:String(t.title||''),dur:+t.dur||0,added:+t.added||0})),
+ tracks:c.tracks.filter(t=>t&&typeof t.id==='string'&&typeof t.file==='string'&&/^[\w.-]+$/.test(t.file)).map(t=>({id:t.id,file:t.file,title:String(t.title||''),dur:+t.dur||0,added:+t.added||0,lyrics:typeof t.lyrics==='string'&&/^[\w.-]+\.lrc$/.test(t.lyrics)?t.lyrics:'',lv:+t.lv||0})),
  playlists:(Array.isArray(c.playlists)?c.playlists:[]).filter(p=>p&&typeof p.id==='string').map(p=>({id:p.id,name:String(p.name||'Lista'),ids:Array.isArray(p.ids)?p.ids.map(String):[]}))}:null;
 async function loadCat(first){
  try{

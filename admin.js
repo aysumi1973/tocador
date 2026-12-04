@@ -73,7 +73,7 @@ function render(){
  $('#spaceM').style.width=Math.min(100,used/MAXB*100)+'%';
  const ts=[...cat.tracks].sort((a,b)=>(b.added||0)-(a.added||0));
  $('#list').innerHTML=ts.map((t,i)=>`<li class="row" data-id="${esc(t.id)}"><span class="num">${i+1}</span><span class="tt" style="cursor:default">${esc(t.title||'Sem nome')}</span>
-  <span class="rt">${t.dur?fmt(t.dur):''}<button class="act lt" data-a="ren" style="min-height:40px;padding:0 10px;font-size:14px">Renomear</button><button class="act lt" data-a="del" style="min-height:40px;padding:0 10px;font-size:14px;color:var(--hot)">Apagar</button></span></li>`).join('');
+  <span class="rt">${t.dur?fmt(t.dur):''}<button class="act lt" data-a="ly" style="min-height:40px;padding:0 10px;font-size:14px">${t.lyrics?'Letra ✓':'Letra'}</button><button class="act lt" data-a="ren" style="min-height:40px;padding:0 10px;font-size:14px">Renomear</button><button class="act lt" data-a="del" style="min-height:40px;padding:0 10px;font-size:14px;color:var(--hot)">Apagar</button></span></li>`).join('');
  $('#empty').style.display=ts.length?'none':'block';
  $('#pls').innerHTML=cat.playlists.length?cat.playlists.map(p=>`<div class="pl" data-id="${esc(p.id)}"><b>${esc(p.name)}</b><span class="sm">${(p.ids||[]).length} músicas</span>
   <button class="act lt" data-a="pick">Escolher músicas</button><button class="act lt" data-a="order">Ordem</button><button class="act lt" data-a="ren">Renomear</button><button class="act lt" data-a="del" style="color:var(--hot)">Apagar</button></div>`).join(''):'<p class="sm">Nenhuma lista ainda.</p>';
@@ -146,12 +146,13 @@ $('#file').addEventListener('change',async e=>{
 $('#list').addEventListener('click',async e=>{
  const b=e.target.closest('[data-a]');if(!b)return;
  const t=cat.tracks.find(x=>x.id===b.closest('.row').dataset.id);if(!t)return;
+ if(b.dataset.a==='ly'){lyOpen(t);return}
  if(b.dataset.a==='ren'){const n=await ask({title:'Renomear música',input:t.title,ok:'Salvar'});if(!n||n===t.title)return;const old=t.title;t.title=n;if(!await save('Renomeia uma música'))t.title=old}
  if(b.dataset.a==='del'){
   if(!await ask({title:'Apagar "'+t.title+'"?',body:'Ela some do tocador de todo mundo e das listas oficiais. As listas que cada pessoa fez no próprio celular também deixam de mostrar esta música.',ok:'Apagar',danger:true}))return;
   const snap=JSON.stringify(cat);
   cat.tracks=cat.tracks.filter(x=>x!==t);cat.playlists.forEach(p=>p.ids=(p.ids||[]).filter(i=>i!==t.id));
-  if(!await save('Apaga a música '+t.title,[{path:'musicas/'+t.file,mode:'100644',type:'blob',sha:null}],'Música apagada. Em cerca de 1 minuto some para todos.'))cat=JSON.parse(snap);
+  if(!await save('Apaga a música '+t.title,[{path:'musicas/'+t.file,mode:'100644',type:'blob',sha:null},...(t.lyrics?[{path:'musicas/'+t.lyrics,mode:'100644',type:'blob',sha:null}]:[])],'Música apagada. Em cerca de 1 minuto some para todos.'))cat=JSON.parse(snap);
  }
 });
 
@@ -189,6 +190,67 @@ $('#pls').addEventListener('click',async e=>{
   if(!ok)return;p.ids=ids;if(!await save('Muda a ordem da lista '+p.name))cat=JSON.parse(snap);
  }
 });
+
+
+/* ---------- lyrics editor and tap-to-sync ---------- */
+const LE={t:null,lines:[],times:[],i:0,url:null};
+const lrcTime=s=>{s=Math.max(0,s);const m=Math.floor(s/60),x=(s-m*60).toFixed(2).padStart(5,'0');return `[${String(m).padStart(2,'0')}:${x}]`};
+const cleanLines=txt=>String(txt).split(/\r?\n/).map(l=>l.replace(/\[[^\]]*\]/g,'').replace(/\([^)]*\)\s*$/,m=>m).trim()).filter(Boolean);
+const isLrc=txt=>/\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]/.test(txt);
+async function lyOpen(t){
+ LE.t=t;$('#lyET').textContent='Letra: '+t.title;$('#lyTxt').value='';$('#lyInfo').textContent='';
+ $('#lyStep1').classList.remove('hide');$('#lyStep2').classList.add('hide');$('#lyE').classList.add('s');
+ $('#lyDel').classList.toggle('hide',!t.lyrics);
+ if(t.lyrics){$('#lyInfo').textContent='Carregando a letra salva…';
+  try{const f=await gh('/contents/musicas/'+encodeURIComponent(t.lyrics)+'?ref=main');$('#lyTxt').value=dec(f.content);
+   $('#lyInfo').textContent=isLrc($('#lyTxt').value)?'Esta letra já está sincronizada. Para refazer a marcação, toque em Marcar no ritmo.':'Esta letra está salva sem sincronizar.'}
+  catch(e){$('#lyInfo').textContent='Não consegui carregar a letra salva.'}}
+}
+function lyClose(){const a=$('#lyAu');a.pause();a.removeAttribute('src');if(LE.url){URL.revokeObjectURL(LE.url);LE.url=null}$('#lyE').classList.remove('s')}
+$('#lyEX').onclick=lyClose;
+$('#lyFileB').onclick=()=>$('#lyFile').click();
+$('#lyFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;$('#lyTxt').value=await f.text();
+ $('#lyInfo').textContent=isLrc($('#lyTxt').value)?'Arquivo .lrc com tempos. Toque em Salvar sem sincronizar para usar os tempos dele.':'Este arquivo não tem tempos. Toque em Marcar no ritmo.'});
+async function lySaveText(txt,msg){
+ const t=LE.t,name=t.lyrics||t.id+'.lrc',snap=JSON.stringify(cat);
+ const tr=cat.tracks.find(x=>x.id===t.id);tr.lyrics=name;tr.lv=Date.now();
+ if(await save(msg,[{path:'musicas/'+name,mode:'100644',type:'blob',content:txt.endsWith('\n')?txt:txt+'\n'}],'Letra salva. Em cerca de 1 minuto aparece para todos.'))lyClose();else cat=JSON.parse(snap);
+}
+$('#lyPlain').onclick=()=>{const v=$('#lyTxt').value.trim();if(!v)return toast('Cole a letra primeiro.');
+ lySaveText(isLrc(v)?v:cleanLines(v).join('\n'),'Salva a letra de '+LE.t.title)};
+$('#lyDel').onclick=async()=>{const t=LE.t;if(!t.lyrics)return;
+ if(!await ask({title:'Apagar a letra de "'+t.title+'"?',ok:'Apagar',danger:true}))return;
+ const snap=JSON.stringify(cat),tr=cat.tracks.find(x=>x.id===t.id),file=tr.lyrics;delete tr.lyrics;delete tr.lv;
+ if(await save('Apaga a letra de '+t.title,[{path:'musicas/'+file,mode:'100644',type:'blob',sha:null}],'Letra apagada.'))lyClose();else cat=JSON.parse(snap)};
+$('#lySync').onclick=async()=>{
+ const v=$('#lyTxt').value;const lines=isLrc(v)?v.split(/\r?\n/).map(l=>l.replace(/\[[^\]]*\]/g,'').trim()).filter(Boolean):cleanLines(v);
+ if(!lines.length)return toast('Cole a letra primeiro.');
+ LE.lines=lines;LE.times=[];LE.i=0;
+ $('#lyInfo').textContent='Carregando a música…';
+ try{
+  const r=await fetch('https://api.github.com/repos/'+OWNER+'/'+REPO+'/contents/musicas/'+encodeURIComponent(LE.t.file)+'?ref=main',{cache:'no-store',headers:{'Authorization':'Bearer '+tok,'Accept':'application/vnd.github.raw','X-GitHub-Api-Version':'2022-11-28'}});
+  if(!r.ok)throw Object.assign(new Error('gh'),{status:r.status});
+  if(LE.url)URL.revokeObjectURL(LE.url);LE.url=URL.createObjectURL(await r.blob());
+ }catch(e){$('#lyInfo').textContent=errText(e);return}
+ $('#lyInfo').textContent='';$('#lyAu').src=LE.url;
+ $('#lyStep1').classList.add('hide');$('#lyStep2').classList.remove('hide');$('#lySave').classList.add('hide');
+ $('#lyNext').textContent='Começar';lyDraw();
+};
+function lyDraw(){
+ $('#lyMarks').innerHTML=LE.lines.map((l,k)=>`<li class="${k===LE.i?'on':k<LE.i?'done':''}">${LE.times[k]!==undefined?'<small style="font-size:13px;opacity:.7">'+lrcTime(LE.times[k])+'</small> ':''}${esc(l)}</li>`).join('');
+ const it=$('#lyMarks').children[Math.min(LE.i,LE.lines.length-1)];if(it)it.scrollIntoView({block:'center'});
+ const done=LE.i>=LE.lines.length;$('#lySave').classList.toggle('hide',!done);
+ if(done){$('#lyNext').textContent='Pronto!'}
+}
+$('#lyNext').onclick=()=>{const a=$('#lyAu');
+ if(a.paused&&LE.i===0&&!LE.times.length){a.currentTime=0;a.play().catch(()=>{});$('#lyNext').textContent='Próxima linha';return}
+ if(LE.i>=LE.lines.length)return;
+ LE.times[LE.i]=a.currentTime;LE.i++;lyDraw();if(LE.i>=LE.lines.length)setTimeout(()=>a.pause(),4000)};
+$('#lyBack').onclick=()=>{const a=$('#lyAu');if(LE.i===0)return;LE.i--;const t=LE.times[LE.i];LE.times.length=LE.i;
+ a.currentTime=Math.max(0,(t||0)-3);if(a.paused)a.play().catch(()=>{});$('#lyNext').textContent='Próxima linha';lyDraw()};
+$('#lyCancel').onclick=()=>{$('#lyAu').pause();$('#lyStep2').classList.add('hide');$('#lyStep1').classList.remove('hide')};
+$('#lySave').onclick=()=>{const lrc=LE.lines.map((l,k)=>lrcTime(LE.times[k])+l).join('\n');$('#lyAu').pause();lySaveText(lrc,'Sincroniza a letra de '+LE.t.title)};
+$('#lyAu').addEventListener('timeupdate',()=>{const a=$('#lyAu'),d=a.duration||0;$('#lyCur').textContent=fmt(a.currentTime);$('#lyDur').textContent=fmt(d);$('#lyBar').style.width=(d?a.currentTime/d*100:0)+'%'});
 
 if(tok)enter();
 }

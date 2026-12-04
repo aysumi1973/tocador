@@ -38,6 +38,7 @@
   <div class="now">
    <div><h1 id="nowT">Escolha uma música</h1><p id="nowS">Toque em qualquer faixa da lista para começar.</p></div>
   </div>
+  <button class="ly" id="ly" hidden aria-label="Abrir a letra completa"><span id="lyP"></span><b id="lyC"></b><span id="lyN"></span></button>
   <div class="vu" id="vuBox" title="Toque para trocar o estilo"><canvas id="vu" aria-hidden="true"></canvas></div>
   <div class="vs" id="vs" role="group" aria-label="Estilo do medidor"></div>
   <div class="seek"><span id="tCur">0:00</span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Posição da música"><span id="tDur">0:00</span></div>
@@ -80,9 +81,13 @@
  <div class="ep" id="ep" role="group" aria-label="Predefinições"></div>
  <p class="en" id="eqNote">Arraste cada faixa para cima para reforçar ou para baixo para suavizar. A configuração fica salva neste aparelho.</p>
 </div></div>
+<div class="eqv" id="lyv" role="dialog" aria-label="Letra"><div class="eqw">
+ <div class="eh"><h2 id="lyvT">Letra</h2><button class="pill" id="lyX">Fechar</button></div>
+ <ol class="lyl" id="lyl"></ol>
+</div></div>
 <div id="car" role="dialog" aria-label="Modo carro">
  <div style="display:flex;justify-content:space-between;align-items:center"><span id="carSt" style="font-weight:600;color:#e7b9cf"></span><button class="pill" id="carX">Sair</button></div>
- <div class="ct"><h2 id="carT">Escolha uma música</h2><div id="carS" style="color:#e7b9cf;font-size:18px"></div></div>
+ <div class="ct"><h2 id="carT">Escolha uma música</h2><div id="carS" style="color:#e7b9cf;font-size:18px"></div><p id="carL" class="carL"></p></div>
  <div class="cp"><i id="carP"></i></div>
  <div class="cm">
   <button id="cPrev" aria-label="Anterior"><svg><use href="#i-prev"/></svg></button>
