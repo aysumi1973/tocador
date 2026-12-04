@@ -419,7 +419,7 @@ async function lyLoad(t){
  }catch(e){}
 }
 function lyShow(){
- const has=LY.lines.length>0;$('#ly').hidden=!has;$('#carL').textContent='';
+ const has=LY.lines.length>0;$('#ly').hidden=!has;
  $('#lyl').innerHTML=LY.lines.map((l,i)=>`<li data-i="${i}">${esc(l.text)||'♪'}</li>`).join('');
  if(has&&!LY.timed){$('#lyP').textContent='';$('#lyC').textContent=LY.lines[0].text;$('#lyN').textContent=(LY.lines[1]||{}).text||'';}
 }
@@ -430,7 +430,6 @@ function lyTick(){
  if(i===LY.cur)return;LY.cur=i;
  const L=k=>(LY.lines[k]&&LY.lines[k].text)||(LY.lines[k]?'♪':'');
  $('#lyP').textContent=i>0?L(i-1):'';$('#lyC').textContent=i>=0?L(i):'♪';$('#lyN').textContent=L(i+1);
- $('#carL').textContent=i>=0?L(i):'';
  const items=$('#lyl').children;
  for(let k=0;k<items.length;k++){items[k].className=k===i?'on':k<i?'done':''}
  if($('#lyv').classList.contains('s')&&items[i])items[i].scrollIntoView({block:'center',behavior:reduce.matches?'auto':'smooth'});
