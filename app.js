@@ -90,13 +90,14 @@ function playId(id){buildQueue(id);load(true)}
 function load(go){
  const t=byId(queue[qi]);if(!t){stop();return}
  au.src=t.mine?mineUrl(t.raw):t.src;
- if(go)au.play().catch(()=>toast('Toque em ▶ para tocar.'));
+ advancing=false;
+ if(go)playSafe();
  lyLoad(t);updNow();
 }
 function stop(){au.pause();updNow()}
 function next(auto){
  if(!queue.length){const l=curList();if(l.length)playId(l[0].id);return}
- if(auto&&rep==='one'){au.currentTime=0;au.play().catch(()=>{});return}
+ if(auto&&rep==='one'){au.currentTime=0;playSafe();return}
  qi++;
  if(qi>=queue.length){if(rep==='all'||!auto){qi=0}else{qi=queue.length-1;stop();return}}
  load(true);
@@ -124,9 +125,18 @@ function updNow(){
  try{if('mediaSession'in navigator&&t){navigator.mediaSession.metadata=new MediaMetadata({title,artist:stName,album:viewName(),artwork:[{src:'icons/icon-512.png',sizes:'512x512',type:'image/png'}]});navigator.mediaSession.playbackState=pl?'playing':'paused'}}catch(e){}
  render();
 }
-try{const ms=navigator.mediaSession;if(ms){ms.setActionHandler('play',()=>au.play());ms.setActionHandler('pause',()=>au.pause());ms.setActionHandler('nexttrack',()=>next(false));ms.setActionHandler('previoustrack',prev)}}catch(e){}
+try{const ms=navigator.mediaSession;if(ms){ms.setActionHandler('play',()=>playSafe());ms.setActionHandler('pause',()=>au.pause());ms.setActionHandler('nexttrack',()=>next(false));ms.setActionHandler('previoustrack',prev)}}catch(e){}
 au.addEventListener('play',updNow);au.addEventListener('pause',updNow);
-au.addEventListener('ended',()=>next(true));
+au.addEventListener('ended',()=>{if(!advancing){advancing=true;next(true)}});
+/* Phones (especially with the screen locked) may refuse to start a new song once the previous one has fully
+   stopped. So we switch to the next song a moment before the end, while audio is still playing, and keep
+   retrying if the phone refused. */
+let advancing=false,pendingPlay=false;
+function playSafe(){const p=au.play();if(p&&p.catch)p.then(()=>{pendingPlay=false}).catch(()=>{pendingPlay=true;if(!document.hidden)toast('Toque em ▶ para continuar.')})}
+au.addEventListener('timeupdate',()=>{const d=au.duration;
+ if(!advancing&&rep!=='one'&&!au.paused&&isFinite(d)&&d>2&&d-au.currentTime<0.25){advancing=true;next(true)}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&pendingPlay&&au.src)playSafe()});
+au.addEventListener('playing',()=>{pendingPlay=false});
 au.addEventListener('error',()=>{if(au.src){toast('Não consegui tocar esta música. Pulando para a próxima.');setTimeout(()=>next(true),800)}});
 let seeking=false;
 au.addEventListener('timeupdate',()=>{
@@ -289,6 +299,7 @@ function vuInit(){
  }catch(e){VU.real=false}
 }
 au.addEventListener('play',()=>{vuInit();if(VU.ctx&&VU.ctx.state!=='running')VU.ctx.resume().catch(()=>{})});
+document.addEventListener('visibilitychange',()=>{if(VU.ctx&&VU.ctx.state!=='running'&&!au.paused)VU.ctx.resume().catch(()=>{})});
 const STY=[['classic','Ponteiro clássico'],['blue','Ponteiro azul'],['led','LED'],['spec','Espectro'],['wave','Onda']];
 let sty='classic';try{const v=localStorage.getItem('vu');if(STY.some(x=>x[0]===v))sty=v}catch(e){}
 function setSty(v){sty=v;try{localStorage.setItem('vu',v)}catch(e){}$('#vuBox').dataset.s=v;
