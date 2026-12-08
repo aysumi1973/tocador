@@ -201,7 +201,7 @@ async function menu(t){
  const d=$('#dlg');$('#dlgH').textContent=t.title||'Sem nome';
  $('#dlgB').innerHTML=`<div style="font-weight:600;margin-bottom:4px">Colocar nas minhas listas</div>`+
   (myLists.length?myLists.map(l=>`<label class="chk"><input type="checkbox" value="${esc(l.id)}"${l.ids.includes(t.id)?' checked':''}>${esc(l.name)}</label>`).join(''):'<p style="color:var(--mut);margin:4px 0">Você ainda não tem listas. Toque em "+ Nova lista" para criar uma.</p>')+
-  `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">${my?'<button type="button" class="act lt" data-m="out">Tirar desta lista</button>':''}${t.mine?'<button type="button" class="act lt" data-m="ren">Renomear</button><button type="button" class="act lt" data-m="del" style="color:var(--hot)">Apagar do celular</button>':''}</div>`;
+  `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">${my?'<button type="button" class="act lt" data-m="out">Tirar desta lista</button>':''}${t.mine?'<button type="button" class="act lt" data-m="ren">Renomear</button><button type="button" class="act lt" data-m="del" style="color:var(--hot)">Apagar do celular</button>':''}${!t.mine&&admTok()?'<button type="button" class="act lt" data-m="odel" style="color:var(--hot)">Apagar para todos</button>':''}</div>`;
  $('#dlgOk').textContent='Salvar';$('#dlgOk').classList.remove('danger');
  const res=await new Promise(res=>{
   const done=v=>{d.close();$('#dlgB').onclick=null;$('#dlgF').onsubmit=null;res(v)};
@@ -213,6 +213,15 @@ async function menu(t){
  if(Array.isArray(res)){for(const l of myLists){const has=l.ids.includes(t.id),want=res.includes(l.id);if(has&&!want)l.ids=l.ids.filter(x=>x!==t.id);if(want&&!has)l.ids.push(t.id)}saveLists();render();toast('Listas atualizadas')}
  else if(res==='out'){my.ids=my.ids.filter(x=>x!==t.id);saveLists();render()}
  else if(res==='ren'){const n=await ask({title:'Renomear música',input:t.title||'',ok:'Salvar'});if(n){t.raw.title=n;await IDB.put(t.raw);await loadMine()}}
+ else if(res==='odel'){
+  if(!await ask({title:'Apagar "'+(t.title||'esta música')+'" para todos?',body:'Ela some do tocador de todo mundo em cerca de 1 minuto. Não dá para desfazer.',ok:'Apagar',danger:true}))return;
+  toast('Apagando…');
+  try{await ghDeleteTrack(t.id.slice(2));
+   off.tracks=off.tracks.filter(x=>'o:'+x.id!==t.id);off.playlists.forEach(pl=>pl.ids=(pl.ids||[]).filter(i=>'o:'+i!==t.id));
+   if(queue[qi]===t.id){au.pause();au.removeAttribute('src')}
+   rebuild();queue=queue.filter(byId);updNow();toast('Música apagada. Em cerca de 1 minuto some para todos.')}
+  catch(e){console.error(e);toast(e&&e.status===401?'Sua chave de administrador venceu. Entre de novo na área do administrador.':'Não consegui apagar agora. Tente de novo.')}
+ }
  else if(res==='del'){
   if(!await ask({title:'Apagar "'+(t.title||'esta música')+'" deste celular?',body:'Ela some só deste aparelho. Não dá para desfazer.',ok:'Apagar',danger:true}))return;
   if(queue[qi]===t.id){au.pause();au.removeAttribute('src')}
@@ -505,6 +514,30 @@ au.addEventListener('timeupdate',lyTick);au.addEventListener('seeked',()=>{LY.cu
 $('#ly').onclick=()=>{const t=byId(queue[qi]);$('#lyvT').textContent=t?t.title:'Letra';$('#lyv').classList.add('s');LY.cur=-2;lyTick()};
 $('#lyX').onclick=()=>$('#lyv').classList.remove('s');
 $('#lyl').addEventListener('click',e=>{const li=e.target.closest('li');if(!li||!LY.timed)return;const l=LY.lines[+li.dataset.i];if(l&&isFinite(l.t))au.currentTime=Math.max(0,l.t)});
+
+
+/* ---------- admin only: delete an official song from the player itself ----------
+   Shown only on a device where the admin has signed in once on admin.html (same site, same storage). */
+const admTok=()=>{try{return localStorage.getItem('adm_token')||sessionStorage.getItem('adm_token')||''}catch(e){return ''}};
+const GH_REPO=(()=>{let o='aysumi1973',r='tocador';if(/\.github\.io$/i.test(location.hostname)){o=location.hostname.split('.')[0];const p=location.pathname.split('/').filter(Boolean);if(p.length&&!/\.html$/.test(p[0]))r=p[0]}return o+'/'+r})();
+async function gh(path,opt={}){
+ const res=await fetch('https://api.github.com/repos/'+GH_REPO+path,{...opt,cache:'no-store',headers:{'Authorization':'Bearer '+admTok(),'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(opt.body?{'Content-Type':'application/json'}:{})}});
+ if(!res.ok){const e=new Error('GitHub '+res.status);e.status=res.status;throw e}return res.status===204?null:res.json();
+}
+async function ghDeleteTrack(id){
+ for(let attempt=0;attempt<2;attempt++){
+  const f=await gh('/contents/musicas/catalog.json?ref=main');
+  const cat=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(f.content.replace(/\n/g,'')),c=>c.charCodeAt(0))));
+  const tr=(cat.tracks||[]).find(x=>x.id===id);if(!tr)return;
+  cat.tracks=cat.tracks.filter(x=>x.id!==id);(cat.playlists||[]).forEach(pl=>pl.ids=(pl.ids||[]).filter(i=>i!==id));
+  const entries=[{path:'musicas/'+tr.file,mode:'100644',type:'blob',sha:null}];if(tr.lyrics)entries.push({path:'musicas/'+tr.lyrics,mode:'100644',type:'blob',sha:null});
+  entries.push({path:'musicas/catalog.json',mode:'100644',type:'blob',content:JSON.stringify(cat,null,1)+'\n'});
+  const ref=await gh('/git/ref/heads/main'),head=ref.object.sha,c=await gh('/git/commits/'+head);
+  const tree=await gh('/git/trees',{method:'POST',body:JSON.stringify({base_tree:c.tree.sha,tree:entries})});
+  const nc=await gh('/git/commits',{method:'POST',body:JSON.stringify({message:'Apaga a música '+tr.title,tree:tree.sha,parents:[head]})});
+  try{await gh('/git/refs/heads/main',{method:'PATCH',body:JSON.stringify({sha:nc.sha})});return}catch(e){if(e.status!==422||attempt)throw e}
+ }
+}
 
 /* ---------- official catalog: published by the admin, read by everyone ---------- */
 const validCat=c=>c&&Array.isArray(c.tracks)?{name:typeof c.name==='string'&&c.name?c.name:'Tocador',
