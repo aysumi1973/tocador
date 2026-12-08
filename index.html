@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 <title>Tocador</title>
 </head>
 <body>
@@ -33,7 +33,9 @@
  <div class="wrap">
   <div class="top">
    <div class="st"><span id="stName">Tocador</span></div>
-   <div class="tb"><button class="pill" id="npBtn">Tocador de vinil</button><button class="pill" id="eqBtn">Equalizador</button><button class="pill y" id="carBtn">Modo carro</button></div>
+   <div class="tb"><button class="pill" id="eqBtn">Equalizador</button><button class="pill y" id="carBtn">Modo carro</button></div>
+  </div>
+  <div class="decks" role="group" aria-label="Tocadores"><button class="dk" data-m="v"><i class="ic icV"></i>Vinil</button><button class="dk" data-m="c"><i class="ic icC"></i>CD</button><button class="dk" data-m="f"><i class="ic icF"></i>Fita</button>
   </div>
   <div class="now">
    <div id="nowBox"><h1 id="nowT">Escolha uma música</h1><p id="nowS">Toque em qualquer faixa da lista para começar.</p></div>
@@ -82,8 +84,10 @@
  <p class="en" id="eqNote">Arraste cada faixa para cima para reforçar ou para baixo para suavizar. A configuração fica salva neste aparelho.</p>
 </div></div>
 <div class="np" id="np" hidden role="dialog" aria-label="Tocando agora">
- <div class="npTop"><button class="pill" id="npX" aria-label="Fechar">⌄ Fechar</button><span>Tocando agora</span><button class="pill" id="npLy">Letra</button></div>
- <div class="npStage"><div class="npDisc"><div class="disc" id="disc"><div class="lab" id="lab"><img src="icons/icon-192.png" alt=""></div></div><div class="arm" aria-hidden="true"><i></i></div></div><canvas class="npVu" id="npVu" aria-hidden="true"></canvas></div>
+ <div class="npTop"><button class="pill" id="npX" aria-label="Fechar">⌄ Fechar</button><div class="seg" id="npSeg" role="group" aria-label="Tocador"><button data-m="v">Vinil</button><button data-m="c">CD</button><button data-m="f">Fita</button></div><button class="pill" id="npLy">Letra</button></div>
+ <div class="npStage stV"><div class="npDisc"><div class="disc" id="disc"><div class="lab" id="lab"><img src="icons/icon-192.png" alt=""></div></div><div class="arm" aria-hidden="true"><i></i></div></div><canvas class="npVu" id="npVu" aria-hidden="true"></canvas></div>
+ <div class="npStage stC"><div class="cdBox"><div class="cd" id="cd"></div><div class="cdSheen" aria-hidden="true"></div></div><canvas class="npVu" id="npSp" aria-hidden="true"></canvas></div>
+ <div class="npStage stF"><div class="tape" id="tape" aria-hidden="true"><div class="tLab"><b id="tapeT"></b><em>A</em></div><div class="tWin"><div class="reel rl"><span></span></div><div class="reel rr"><span></span></div></div><div class="tBot"><i></i><i></i></div></div><canvas class="npLed" id="npLed" aria-hidden="true"></canvas></div>
  <div class="npInfo"><h2 id="npT">Escolha uma música</h2><p id="npS"></p></div>
  <div class="npLyr" id="npLyr" hidden><span id="npP"></span><b id="npC"></b><span id="npN"></span></div>
  <div class="seek"><span id="npCur">0:00</span><input type="range" id="npSeek" min="0" max="1000" value="0" aria-label="Posição da música"><span id="npDur">0:00</span></div>
@@ -107,6 +111,6 @@
 <dialog id="dlg"><form method="dialog" id="dlgF"><h3 id="dlgH"></h3><div id="dlgB"></div><div class="dlb"><button type="button" class="act lt" id="dlgNo">Cancelar</button><button class="act" id="dlgOk">OK</button></div></form></dialog>
 <div id="toast" role="status"></div>
 <audio id="au" preload="auto"></audio>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

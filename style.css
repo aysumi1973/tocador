@@ -16,7 +16,48 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 .top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .st{font-weight:800;font-size:17px;flex:1}
 .tb{display:flex;gap:10px}
-@media(max-width:560px){.st{flex-basis:100%}.tb{flex:1;gap:8px}.tb .pill{flex:1;padding:6px 8px;font-size:14px;line-height:1.15}}
+@media(max-width:420px){.tb{gap:8px}.tb .pill{padding:0 12px;font-size:14px}}
+.decks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.dk{display:flex;align-items:center;justify-content:center;gap:8px;border-radius:14px;padding:8px 6px;font-weight:700;font-size:15px;color:var(--rose);
+ background:linear-gradient(160deg,rgba(255,230,240,.16),rgba(255,230,240,.05));border:1px solid rgba(255,230,240,.14)}
+.ic{flex:none;width:26px;height:26px;border-radius:50%;display:inline-block}
+.icV{background:radial-gradient(circle,#ffcf3d 0 18%,#111 19% 30%,#2a2228 31% 33%,#111 34% 60%,#2a2228 61% 63%,#111 64%)}
+.icC{background:radial-gradient(circle,transparent 0 12%,#e9e9f2 13% 26%,transparent 27%),conic-gradient(#dfe6ff,#b8f0ff,#f4c4ff,#fff3b0,#c4ffd6,#dfe6ff)}
+.icF{width:30px;height:20px;border-radius:4px;background:radial-gradient(circle at 32% 55%,#fff 0 9%,#3a2e36 10% 18%,transparent 19%),radial-gradient(circle at 68% 55%,#fff 0 9%,#3a2e36 10% 18%,transparent 19%),linear-gradient(#ffcf3d 0 30%,#efe3cf 30% 80%,#2b2730 80%)}
+.seg{display:flex;background:rgba(255,230,240,.1);border-radius:999px;padding:3px}
+.seg button{min-height:38px;padding:0 12px;border-radius:999px;font-weight:700;font-size:14px;color:#e7b9cf}
+.seg button[aria-pressed=true]{background:var(--sun);color:var(--deep)}
+.np .npStage{display:none}
+.np[data-m=v] .stV,.np[data-m=c] .stC{display:flex}
+.np[data-m=f] .stF{display:flex;flex-direction:column}
+.cdBox{position:relative;flex:none;width:min(56vw,40vh,380px);aspect-ratio:1;border-radius:18px;padding:6%;margin:6px 0;
+ background:linear-gradient(150deg,#3a3440,#1a161c);box-shadow:0 24px 50px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.12)}
+.cd{width:100%;height:100%;border-radius:50%;box-shadow:0 6px 18px rgba(0,0,0,.5);
+ background:radial-gradient(circle,#1a161c 0 7%,rgba(255,255,255,.75) 7.5% 9%,rgba(210,214,222,.9) 9.5% 17%,rgba(255,255,255,.4) 17.5% 18.5%,transparent 19%),
+  radial-gradient(circle,transparent 0 47%,hsl(var(--hue,320) 70% 60% / .35) 48% 49%,transparent 50%),
+  conic-gradient(from 10deg,#e6e9f5,#b5ecff,#f2c2ff,#fff2a8,#c2ffd4,#e6e9f5,#b5ecff,#f2c2ff,#fff2a8,#c2ffd4,#e6e9f5);
+ animation:spin 1.2s linear infinite;animation-play-state:paused;will-change:transform}
+.np.playing .cd{animation-play-state:running}
+.cdSheen{position:absolute;inset:6%;border-radius:50%;pointer-events:none;background:linear-gradient(125deg,rgba(255,255,255,.45),transparent 35%,transparent 65%,rgba(255,255,255,.18))}
+.tape{position:relative;flex:none;width:min(88vw,62vh,520px);aspect-ratio:1.58;border-radius:5%/8%;margin:6px 0;
+ background:radial-gradient(circle at 4% 7%,#9a929c 0 1.4%,transparent 1.7%),radial-gradient(circle at 96% 7%,#9a929c 0 1.4%,transparent 1.7%),radial-gradient(circle at 4% 93%,#9a929c 0 1.4%,transparent 1.7%),radial-gradient(circle at 96% 93%,#9a929c 0 1.4%,transparent 1.7%),linear-gradient(160deg,#36303a,#1b171d);
+ box-shadow:0 24px 50px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.14)}
+.tLab{position:absolute;left:7%;right:7%;top:8%;height:60%;border-radius:4%/7%;overflow:hidden;
+ background:linear-gradient(hsl(var(--hue,320) 72% 58%) 0 24%,#f3e8d4 24% 100%)}
+.tLab b{position:absolute;left:5%;right:12%;top:3%;height:18%;display:flex;align-items:center;color:#fff;font-size:clamp(12px,3.4vw,18px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+.tLab em{position:absolute;right:4%;top:3%;height:18%;display:flex;align-items:center;font-style:normal;font-weight:800;color:#fff;font-size:clamp(12px,3.4vw,18px)}
+.tWin{position:absolute;left:20%;right:20%;top:31%;height:30%;border-radius:999px;background:#120e13;box-shadow:inset 0 2px 6px rgba(0,0,0,.8);overflow:hidden}
+.reel{position:absolute;top:50%;width:44%;aspect-ratio:1;transform:translate(-50%,-50%)}
+.reel.rl{left:22%}.reel.rr{left:78%}
+.reel::before{content:"";position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%);width:calc(62% + 150% * var(--k,.5));aspect-ratio:1;background:radial-gradient(circle,#4a3328,#2a1c16 70%,#3d2a20)}
+.rl{--k:var(--pl,1)}.rr{--k:var(--pr,0)}
+.reel span{position:absolute;inset:18%;border-radius:50%;z-index:1;
+ background:radial-gradient(circle,#120e13 0 22%,transparent 23%),conic-gradient(#f4f0f4 0 8%,transparent 8% 16.6%,#f4f0f4 16.6% 25%,transparent 25% 33.3%,#f4f0f4 33.3% 41.6%,transparent 41.6% 50%,#f4f0f4 50% 58.3%,transparent 58.3% 66.6%,#f4f0f4 66.6% 75%,transparent 75% 83.3%,#f4f0f4 83.3% 91.6%,transparent 91.6%),#d9d2d9;
+ animation:spin 2.2s linear infinite reverse;animation-play-state:paused}
+.np.playing .reel span{animation-play-state:running}
+.tBot{position:absolute;left:20%;right:20%;bottom:0;height:20%;background:#241f27;clip-path:polygon(7% 0,93% 0,100% 100%,0 100%);display:flex;justify-content:space-around;align-items:center}
+.tBot i{width:9%;aspect-ratio:1;border-radius:50%;background:#0c090d}
+.npLed{width:min(88vw,62vh,520px);aspect-ratio:3.6;border-radius:10px;box-shadow:0 14px 30px rgba(0,0,0,.45)}
 .st button{min-height:auto;padding:0;font-weight:800}
 .pill{background:rgba(255,230,240,.12);padding:0 16px;font-weight:600;border-radius:999px;font-size:15px}
 .pill.y{background:var(--sun);color:var(--deep)}
@@ -168,4 +209,4 @@ dialog input[type=text]{width:100%;min-height:48px;padding:0 14px;border-radius:
 .tab{transition:background-color .2s,color .2s,border-color .2s}
 .ib,.act,.pill{transition:transform .12s,background-color .2s}
 .ib:active,.act:active,.pill:active{transform:scale(.94)}
-@media(prefers-reduced-motion:reduce){.disc{animation:none}.arm{transition:none}.swap,.np.s,.eqv.s,#car.s,.npDisc.swap,.list.enter .row{animation:none}}
+@media(prefers-reduced-motion:reduce){.disc,.cd,.reel span{animation:none}.arm{transition:none}.swap,.np.s,.eqv.s,#car.s,.npDisc.swap,.list.enter .row{animation:none}}
