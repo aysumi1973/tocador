@@ -379,18 +379,29 @@ function drawWave(g,W,H,on){
    so the meters still follow the music exactly, by the playback time. */
 const ENV={key:'',rate:25,L:null,R:null,LO:null,MI:null,HI:null,n:0};
 let envJob=0;
-async function envBuild(t){
+/* Playback always comes first: the level map is only built after the song is already playing, at low
+   resolution (8 kHz), in small slices that let the phone breathe, and never for very large files. */
+let envWait=null,envGo=null;
+function envBuild(t){
+ clearTimeout(envWait);ENV.n=0;ENV.key='';envJob++;if(envGo)au.removeEventListener('playing',envGo);
+ const go=envGo=()=>{au.removeEventListener('playing',go);clearTimeout(envWait);envWait=setTimeout(()=>{if(queue[qi]===t.id&&!au.paused)envRun(t)},2500)};
+ au.addEventListener('playing',go);
+}
+const yieldUI=()=>new Promise(r=>setTimeout(r,0));
+async function envRun(t){
  const key=t.id;if(ENV.key===key)return;ENV.key=key;ENV.n=0;const job=++envJob;
  try{
+  if(navigator.connection&&navigator.connection.saveData)throw 0;
+  if(!t.mine&&(off.tracks.find(x=>'o:'+x.id===t.id)||{}).size>25e6)throw 0;
   const buf=t.mine?await t.raw.blob.arrayBuffer():await (await fetch(t.src)).arrayBuffer();if(job!==envJob)return;
   const O=window.OfflineAudioContext||window.webkitOfflineAudioContext;
-  const ab=await new Promise((ok,bad)=>{const oc=new O(2,1,44100);const r=oc.decodeAudioData(buf,ok,bad);if(r&&r.then)r.then(ok,bad)});
+  const ab=await new Promise((ok,bad)=>{const oc=new O(2,1,8000);const r=oc.decodeAudioData(buf,ok,bad);if(r&&r.then)r.then(ok,bad)});
   if(job!==envJob)return;
   const sr=ab.sampleRate,hop=Math.round(sr/ENV.rate),n=Math.floor(ab.length/hop);
   const c0=ab.getChannelData(0),c1=ab.numberOfChannels>1?ab.getChannelData(1):c0;
   const L=new Float32Array(n),R=new Float32Array(n),LO=new Float32Array(n),MI=new Float32Array(n),HI=new Float32Array(n);
   const aLo=1-Math.exp(-2*Math.PI*250/sr),aHi=1-Math.exp(-2*Math.PI*3500/sr);let lp1=0,lp2=0;
-  for(let f=0;f<n;f++){let sl=0,sr2=0,el=0,em=0,eh=0;const o=f*hop;
+  for(let f=0;f<n;f++){if(f%250===249){await yieldUI();if(job!==envJob)return}let sl=0,sr2=0,el=0,em=0,eh=0;const o=f*hop;
    for(let i=o;i<o+hop;i++){const a=c0[i],b=c1[i],m=(a+b)*.5;sl+=a*a;sr2+=b*b;
     lp1+=aLo*(m-lp1);lp2+=aHi*(m-lp2);const lo=lp1,hi=m-lp2,mi=lp2-lp1;el+=lo*lo;em+=mi*mi;eh+=hi*hi}
    const v=e=>{const r=Math.sqrt(e/hop);return r>1e-5?pos(20*Math.log10(r)+10):0};
