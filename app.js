@@ -264,9 +264,10 @@ async function dlTrack(t,wav){
 const clean=n=>n.replace(/\.[^.]+$/,'').replace(/[_]+/g,' ').replace(/\s+/g,' ').trim()||'Sem nome';
 const durOf=blob=>new Promise(res=>{const a=new Audio(),u=URL.createObjectURL(blob);a.preload='metadata';
  const end=v=>{URL.revokeObjectURL(u);res(v)};a.onloadedmetadata=()=>end(isFinite(a.duration)?Math.round(a.duration):0);a.onerror=()=>end(-1);a.src=u;setTimeout(()=>end(0),8000)});
+$('#addTop').onclick=()=>$('#mineFile').click();
 $('#mineFile').addEventListener('change',async e=>{
  const files=[...e.target.files];e.target.value='';if(!files.length)return;
- let ok=0,bad=[];
+ let ok=0,bad=[];toast(files.length>1?'Adicionando '+files.length+' músicas…':'Adicionando a música…');
  try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist()}catch(err){}
  for(const f of files){
   const d=await durOf(f);if(d<0){bad.push(clean(f.name));continue}
