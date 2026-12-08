@@ -563,7 +563,7 @@ function npSync(){
  $('#npLy').hidden=!LY.lines.length;
  $('#npLyr').hidden=!LY.lines.length;$('#npP').textContent=$('#lyP').textContent;$('#npC').textContent=$('#lyC').textContent;$('#npN').textContent=$('#lyN').textContent;
 }
-const openNp=()=>{$('#np').classList.add('s');npSync()};
+const openNp=()=>{$('#np').classList.add('s');npSync();setTimeout(()=>{if($('#np').classList.contains('s'))scLoad()},800)};
 $('#npBtn').onclick=openNp;
 $('#npX').onclick=()=>$('#np').classList.remove('s');
 $('#npPlay').onclick=toggle;$('#npNext').onclick=()=>next(false);$('#npPrev').onclick=prev;
@@ -571,6 +571,66 @@ $('#npLy').onclick=()=>$('#ly').click();
 let npSeeking=false;
 $('#npSeek').addEventListener('input',()=>{npSeeking=true});
 $('#npSeek').addEventListener('change',e=>{npSeeking=false;if(au.duration)au.currentTime=e.target.value/1000*au.duration});
+
+/* ---------- DJ scratch on the vinyl ----------
+   The song keeps playing muted under the finger; a small sound engine plays the song's own samples
+   at the speed and direction the finger turns the record (one turn = 1.8 s, like a 33 rpm disc).
+   On release the song continues from where the record was left. */
+const SC={key:'',data:null,sr:22050,job:0,ctx:null,node:null,on:false,p:0,tgt:0,ang:0,rot:0,start:0,was:false,cx:0,cy:0};
+async function scLoad(){
+ const t=byId(queue[qi]);if(!t||SC.key===t.id)return;SC.key=t.id;SC.data=null;const job=++SC.job;
+ try{
+  if(navigator.connection&&navigator.connection.saveData)return;
+  if(!t.mine&&(off.tracks.find(x=>'o:'+x.id===t.id)||{}).size>25e6)return;
+  const buf=t.mine?await t.raw.blob.arrayBuffer():await (await fetch(t.src)).arrayBuffer();if(job!==SC.job)return;
+  const O=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+  const ab=await new Promise((ok,bad)=>{const oc=new O(2,1,SC.sr);const r=oc.decodeAudioData(buf,ok,bad);if(r&&r.then)r.then(ok,bad)});
+  if(job!==SC.job)return;
+  const a=ab.getChannelData(0),b=ab.numberOfChannels>1?ab.getChannelData(1):a,m=new Float32Array(ab.length);
+  for(let i=0;i<m.length;i++)m[i]=(a[i]+b[i])*.5;
+  SC.data=m;SC.sr=ab.sampleRate;
+ }catch(e){if(job===SC.job)SC.data=null}
+}
+function scEngine(){
+ if(SC.ctx){if(SC.ctx.state!=='running')SC.ctx.resume().catch(()=>{});return}
+ try{
+  const C=window.AudioContext||window.webkitAudioContext,ctx=new C(),node=ctx.createScriptProcessor(1024,1,1),g=ctx.createGain();
+  let vol=0;
+  node.onaudioprocess=e=>{
+   const out=e.outputBuffer.getChannelData(0),n=out.length,d=SC.data,dur=n/ctx.sampleRate;
+   const want=SC.on&&d?1:0,p0=SC.p,p1=SC.on?p0+(SC.tgt-p0)*(1-Math.exp(-dur/.035)):p0;SC.p=p1;
+   for(let i=0;i<n;i++){vol+=(want-vol)*.004;
+    if(!d||vol<1e-4){out[i]=0;continue}
+    const x=(p0+(p1-p0)*i/n)*SC.sr,k=Math.floor(x),f=x-k;
+    out[i]=k>=0&&k+1<d.length?(d[k]*(1-f)+d[k+1]*f)*vol:0}
+  };
+  node.connect(g);g.connect(ctx.destination);SC.ctx=ctx;SC.node=node;
+ }catch(e){SC.ctx=null}
+}
+const scAng=e=>Math.atan2(e.clientY-SC.cy,e.clientX-SC.cx);
+$('#disc').addEventListener('pointerdown',e=>{
+ if(!au.src||!isFinite(au.duration))return;e.preventDefault();
+ const r=$('#disc').getBoundingClientRect();SC.cx=r.left+r.width/2;SC.cy=r.top+r.height/2;
+ try{$('#disc').setPointerCapture(e.pointerId)}catch(_){}
+ scEngine();scLoad();
+ SC.on=true;SC.was=!au.paused;SC.p=SC.tgt=SC.start=au.currentTime;SC.ang=scAng(e);
+ au.muted=true;$('#np').classList.add('scr');
+});
+$('#disc').addEventListener('pointermove',e=>{
+ if(!SC.on)return;const a=scAng(e);let d=a-SC.ang;SC.ang=a;
+ if(d>Math.PI)d-=2*Math.PI;else if(d<-Math.PI)d+=2*Math.PI;
+ SC.tgt=Math.max(0,Math.min((au.duration||0)-1,SC.tgt+d/(2*Math.PI)*1.8));
+ SC.rot+=d*180/Math.PI;$('#disc').style.rotate=SC.rot+'deg';
+});
+function scEnd(){
+ if(!SC.on)return;SC.on=false;$('#np').classList.remove('scr');
+ if(Math.abs(au.currentTime-SC.tgt)>.1)au.currentTime=SC.tgt;
+ const ctx=SC.ctx;setTimeout(()=>{if(!SC.on&&ctx&&ctx.state==='running')ctx.suspend().catch(()=>{})},400);
+ setTimeout(()=>{if(!SC.on)au.muted=false},60);
+ if(SC.was&&au.paused)playSafe();
+}
+['pointerup','pointercancel','lostpointercapture'].forEach(ev=>$('#disc').addEventListener(ev,scEnd));
+au.addEventListener('loadstart',()=>{if(SC.on){SC.on=false;$('#np').classList.remove('scr');au.muted=false}SC.key='';SC.data=null;SC.job++;if($('#np').classList.contains('s'))setTimeout(scLoad,1500)});
 au.addEventListener('timeupdate',()=>{if(!$('#np').classList.contains('s'))return;const d=au.duration||0,c=au.currentTime||0;
  $('#npLyr').hidden=!LY.lines.length;$('#npLy').hidden=!LY.lines.length;
  $('#npCur').textContent=fmt(c);$('#npDur').textContent=fmt(d);if(!npSeeking)$('#npSeek').value=d?Math.round(c/d*1000):0;

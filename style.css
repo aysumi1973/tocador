@@ -135,6 +135,9 @@ dialog input[type=text]{width:100%;min-height:48px;padding:0 14px;border-radius:
   repeating-radial-gradient(circle,#141014 0 2px,#1d171c 2px 3px),#111;
  animation:spin 4.5s linear infinite;animation-play-state:paused;will-change:transform}
 .np.playing .disc{animation-play-state:running}
+.disc{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.np.scr .disc{animation-play-state:paused;cursor:grabbing}
+.np.scr .arm{transform:rotate(16deg)}
 .lab{position:absolute;inset:33%;border-radius:50%;display:grid;place-items:center;overflow:hidden;
  background:radial-gradient(circle,#000 0 4%,transparent 4.5%),linear-gradient(135deg,hsl(var(--hue,320) 75% 58%),hsl(calc(var(--hue,320) + 40) 80% 42%))}
 .lab img{width:56%;height:56%;border-radius:22%;opacity:.95}
