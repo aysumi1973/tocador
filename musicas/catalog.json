@@ -1,5 +1,14 @@
 {
  "name": "Tocador",
- "tracks": [],
+ "tracks": [
+  {
+   "id": "1a25355a6b9zmrd6s",
+   "file": "1a25355a6b9zmrd6s.mp3",
+   "title": "Foi a Mim (Remastered)",
+   "dur": 212,
+   "size": 4937725,
+   "added": 1796694451900
+  }
+ ],
  "playlists": []
 }
