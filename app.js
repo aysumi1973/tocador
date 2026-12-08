@@ -69,7 +69,7 @@ function render(){
   view==='mine'?`<h2>Minhas músicas</h2><button class="act" id="addMine">Adicionar do celular</button>`:'';
  const ql=q.toLowerCase(),cur=queue[qi];
  const rows=list.map((t,i)=>({t,i})).filter(({t})=>!ql||String(t.title||'').toLowerCase().includes(ql));
- $('#list').innerHTML=rows.map(({t,i})=>`<li class="row${t.id===cur?' cur':''}" data-id="${esc(t.id)}">
+ $('#list').innerHTML=rows.map(({t,i})=>`<li class="row${t.id===cur?' cur':''}" data-id="${esc(t.id)}" style="--i:${i}">
   <span class="num">${t.id===cur?(au.paused?'❚❚':'▶'):i+1}</span>
   <button class="tt" data-a="play">${esc(t.title||'Sem nome')}${(!t.mine&&prevSeen&&t.added>prevSeen)?'<span class="new">Nova</span>':''}${t.mine&&view!=='mine'?'<span class="mi">minha</span>':''}</button>
   <span class="rt">${t.dur?fmt(t.dur):''}${my?`<button class="mb" data-a="up" aria-label="Subir">${ico('up')}</button><button class="mb" data-a="down" aria-label="Descer">${ico('down')}</button>`:''}<button class="mb" data-a="menu" aria-label="Opções">${ico('more')}</button></span></li>`).join('');
@@ -92,7 +92,7 @@ function load(go){
  au.src=t.mine?mineUrl(t.raw):t.src;
  advancing=false;
  if(go)playSafe();
- lyLoad(t);envBuild(t);updNow();
+ lyLoad(t);envBuild(t);updNow();swap('#nowT','#npT','#npDisc','.npDisc');
 }
 function stop(){au.pause();updNow()}
 function next(auto){
@@ -123,6 +123,7 @@ function updNow(){
  $('#bRep').classList.toggle('on',rep==='one');$('#repTag').textContent=rep==='one'?'1':'';
  $('#bRep').setAttribute('aria-label','Repetir: '+({off:'desligado',all:'todas',one:'uma'})[rep]);
  try{if('mediaSession'in navigator&&t){navigator.mediaSession.metadata=new MediaMetadata({title,artist:stName,album:viewName(),artwork:[{src:'icons/icon-512.png',sizes:'512x512',type:'image/png'}]});navigator.mediaSession.playbackState=pl?'playing':'paused'}}catch(e){}
+ if(typeof npSync==='function'&&$('#np').classList.contains('s'))npSync();
  render();
 }
 try{const ms=navigator.mediaSession;if(ms){ms.setActionHandler('play',()=>playSafe());ms.setActionHandler('pause',()=>au.pause());ms.setActionHandler('nexttrack',()=>next(false));ms.setActionHandler('previoustrack',prev)}}catch(e){}
@@ -171,7 +172,7 @@ $('#carBtn').onclick=async()=>{$('#car').classList.add('s');$('#carSt').textCont
  try{await document.documentElement.requestFullscreen()}catch(e){}getWake()};
 $('#carX').onclick=()=>{$('#car').classList.remove('s');try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}try{wake&&wake.release()}catch(e){}wake=null};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('#car').classList.contains('s'))getWake()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#eqv').classList.remove('s');$('#lyv').classList.remove('s')}if(e.target.tagName==='INPUT'||$('#dlg').open)return;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#eqv').classList.remove('s');$('#lyv').classList.remove('s');$('#np').classList.remove('s')}if(e.target.tagName==='INPUT'||$('#dlg').open)return;
  if(e.code==='Space'){e.preventDefault();toggle()}else if(e.key==='ArrowRight'&&e.shiftKey)next(false);else if(e.key==='ArrowLeft'&&e.shiftKey)prev()});
 
 /* ---------- list events ---------- */
@@ -180,7 +181,7 @@ $('#tabs').addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.id==='newList'){const n=await ask({title:'Nova lista de reprodução',body:'Ela fica só neste celular. Você pode misturar as músicas do tocador com as suas.',input:'',ok:'Criar'});
   if(n){const l={id:uid(),name:n,ids:[]};myLists.push(l);saveLists();view='mp:'+l.id;render();toast('Lista criada. Use o ⋮ das músicas para colocá-las aqui.')}return}
- view=b.dataset.v;render();
+ view=b.dataset.v;animList();render();
 });
 $('#lh').addEventListener('click',async e=>{
  if(e.target.id==='addMine'){$('#mineFile').click();return}
@@ -538,6 +539,35 @@ async function ghDeleteTrack(id){
   try{await gh('/git/refs/heads/main',{method:'PATCH',body:JSON.stringify({sha:nc.sha})});return}catch(e){if(e.status!==422||attempt)throw e}
  }
 }
+
+
+/* ---------- now playing screen + gentle motion ---------- */
+const swap=(...sel)=>{if(reduce.matches)return;for(const q of sel){const el=$(q);if(!el)continue;el.classList.remove('swap');void el.offsetWidth;el.classList.add('swap')}};
+let listT=null;
+function animList(){if(reduce.matches)return;const l=$('#list');l.classList.remove('enter');requestAnimationFrame(()=>{l.classList.add('enter');clearTimeout(listT);listT=setTimeout(()=>l.classList.remove('enter'),900)})}
+const hueOf=id=>{let h=0;for(const c of String(id||''))h=(h*31+c.charCodeAt(0))%360;return h};
+function npSync(){
+ const t=byId(queue[qi]),np=$('#np');
+ $('#npT').textContent=t?(t.title||'Sem nome'):'Escolha uma música';
+ $('#npS').textContent=t?`${qi+1} de ${queue.length} · ${viewName()}`:'';
+ np.style.setProperty('--hue',t?hueOf(t.id):320);
+ const pl=!au.paused;np.classList.toggle('playing',pl);
+ $('#npPlay').innerHTML=ico(pl?'pause':'play');$('#npPlay').setAttribute('aria-label',pl?'Pausar':'Tocar');
+ $('#npLy').hidden=!LY.lines.length;
+ $('#npLyr').hidden=!LY.lines.length;$('#npP').textContent=$('#lyP').textContent;$('#npC').textContent=$('#lyC').textContent;$('#npN').textContent=$('#lyN').textContent;
+}
+const openNp=()=>{$('#np').classList.add('s');npSync()};
+$('#nowBox').onclick=openNp;$('#nowBox').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openNp()}};
+$('#npX').onclick=()=>$('#np').classList.remove('s');
+$('#npPlay').onclick=toggle;$('#npNext').onclick=()=>next(false);$('#npPrev').onclick=prev;
+$('#npLy').onclick=()=>$('#ly').click();
+let npSeeking=false;
+$('#npSeek').addEventListener('input',()=>{npSeeking=true});
+$('#npSeek').addEventListener('change',e=>{npSeeking=false;if(au.duration)au.currentTime=e.target.value/1000*au.duration});
+au.addEventListener('timeupdate',()=>{if(!$('#np').classList.contains('s'))return;const d=au.duration||0,c=au.currentTime||0;
+ $('#npLyr').hidden=!LY.lines.length;$('#npLy').hidden=!LY.lines.length;
+ $('#npCur').textContent=fmt(c);$('#npDur').textContent=fmt(d);if(!npSeeking)$('#npSeek').value=d?Math.round(c/d*1000):0;
+ $('#npP').textContent=$('#lyP').textContent;$('#npC').textContent=$('#lyC').textContent;$('#npN').textContent=$('#lyN').textContent});
 
 /* ---------- official catalog: published by the admin, read by everyone ---------- */
 const validCat=c=>c&&Array.isArray(c.tracks)?{name:typeof c.name==='string'&&c.name?c.name:'Tocador',

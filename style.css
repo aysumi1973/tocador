@@ -114,3 +114,51 @@ dialog input[type=text]{width:100%;min-height:48px;padding:0 14px;border-radius:
 .lyl li{font-size:clamp(20px,4.5vw,28px);line-height:1.35;font-weight:700;color:#a8768f;padding:6px 0;transition:color .2s}
 .lyl li.on{color:var(--sun)}.lyl li.done{color:#e7b9cf}
 .carL{margin:8px 0 0;font-size:clamp(22px,5.5vw,40px);line-height:1.2;font-weight:700;color:var(--sun);min-height:1.2em;overflow-wrap:anywhere}
+
+/* Now playing: a turning record with a tonearm */
+#nowBox{cursor:pointer;border-radius:12px}
+#nowBox:focus-visible{outline:3px solid var(--sun);outline-offset:4px}
+.np{position:fixed;inset:0;z-index:8;display:none;flex-direction:column;align-items:center;justify-content:safe center;gap:14px;overflow-y:auto;color:var(--rose);
+ padding:max(14px,env(safe-area-inset-top)) max(5vw,16px) max(20px,env(safe-area-inset-bottom));
+ background:radial-gradient(90% 60% at 50% 30%,hsl(var(--hue,320) 60% 30%),var(--deep) 75%)}
+.np.s{display:flex}
+.npTop{width:100%;max-width:560px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.npTop span{font-weight:600;color:#e7b9cf;font-size:15px}
+.npDisc{position:relative;width:min(78vw,46vh,400px);aspect-ratio:1;margin:6px 0}
+.disc{position:absolute;inset:0;border-radius:50%;box-shadow:0 24px 50px rgba(0,0,0,.55),inset 0 0 0 2px rgba(255,255,255,.06);
+ background:radial-gradient(circle,transparent 31%,rgba(255,255,255,.05) 31.5%,transparent 33%),
+  conic-gradient(from 30deg,rgba(255,255,255,.18),transparent 12%,transparent 38%,rgba(255,255,255,.12) 50%,transparent 62%,transparent 88%,rgba(255,255,255,.18)),
+  repeating-radial-gradient(circle,#141014 0 2px,#1d171c 2px 3px),#111;
+ animation:spin 4.5s linear infinite;animation-play-state:paused;will-change:transform}
+.np.playing .disc{animation-play-state:running}
+.lab{position:absolute;inset:33%;border-radius:50%;display:grid;place-items:center;overflow:hidden;
+ background:radial-gradient(circle,#000 0 4%,transparent 4.5%),linear-gradient(135deg,hsl(var(--hue,320) 75% 58%),hsl(calc(var(--hue,320) + 40) 80% 42%))}
+.lab img{width:56%;height:56%;border-radius:22%;opacity:.95}
+.arm{position:absolute;right:-2%;top:-5%;width:12%;height:66%;transform-origin:50% 8%;transform:rotate(-10deg);transition:transform .7s cubic-bezier(.3,.7,.2,1)}
+.arm::before{content:"";position:absolute;left:50%;top:0;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:radial-gradient(circle,#ddd,#888)}
+.arm::after{content:"";position:absolute;left:50%;top:8%;width:5px;height:84%;margin-left:-2.5px;border-radius:3px;background:linear-gradient(#e6e0e4,#a59aa1)}
+.arm i{position:absolute;left:50%;bottom:0;width:16px;height:26px;margin-left:-8px;border-radius:4px;background:linear-gradient(#d9d2d6,#8d8288);box-shadow:0 4px 8px rgba(0,0,0,.4)}
+.np.playing .arm{transform:rotate(16deg)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.npInfo{text-align:center;max-width:560px}
+.npInfo h2{margin:0;font-size:clamp(24px,6vw,34px);line-height:1.1;overflow-wrap:anywhere;text-wrap:balance}
+.npInfo p{margin:6px 0 0;color:#e7b9cf;font-size:15px}
+.npLyr{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;max-width:560px;min-height:5.2em}
+.npLyr[hidden]{display:none}
+.npLyr span{color:#b88aa2;font-size:15px;min-height:1.3em}.npLyr b{color:var(--sun);font-size:clamp(19px,4.8vw,24px);line-height:1.25;min-height:1.3em}
+.np .seek,.np .ctl{width:100%;max-width:560px}
+
+/* Gentle motion */
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes sheet{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
+@keyframes discIn{from{opacity:0;transform:scale(.86) rotate(-40deg)}to{opacity:1;transform:none}}
+.swap{animation:rise .38s ease-out both}
+.np.s,.eqv.s,#car.s{animation:sheet .32s cubic-bezier(.2,.8,.2,1) both}
+.npDisc.swap{animation:discIn .5s cubic-bezier(.2,.8,.2,1) both}
+.list.enter .row{animation:rise .34s ease-out both;animation-delay:calc(min(var(--i),12) * 28ms)}
+.row{transition:background-color .2s}
+.row.cur{background:light-dark(rgba(74,15,53,.05),rgba(255,207,61,.06))}
+.tab{transition:background-color .2s,color .2s,border-color .2s}
+.ib,.act,.pill{transition:transform .12s,background-color .2s}
+.ib:active,.act:active,.pill:active{transform:scale(.94)}
+@media(prefers-reduced-motion:reduce){.disc{animation:none}.arm{transition:none}.swap,.np.s,.eqv.s,#car.s,.npDisc.swap,.list.enter .row{animation:none}}
