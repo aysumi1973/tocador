@@ -202,7 +202,7 @@ async function menu(t){
  const d=$('#dlg');$('#dlgH').textContent=t.title||'Sem nome';
  $('#dlgB').innerHTML=`<div style="font-weight:600;margin-bottom:4px">Colocar nas minhas listas</div>`+
   (myLists.length?myLists.map(l=>`<label class="chk"><input type="checkbox" value="${esc(l.id)}"${l.ids.includes(t.id)?' checked':''}>${esc(l.name)}</label>`).join(''):'<p style="color:var(--mut);margin:4px 0">Você ainda não tem listas. Toque em "+ Nova lista" para criar uma.</p>')+
-  `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">${my?'<button type="button" class="act lt" data-m="out">Tirar desta lista</button>':''}${t.mine?'<button type="button" class="act lt" data-m="ren">Renomear</button><button type="button" class="act lt" data-m="del" style="color:var(--hot)">Apagar do celular</button>':''}${!t.mine&&admTok()?'<button type="button" class="act lt" data-m="odel" style="color:var(--hot)">Apagar para todos</button>':''}</div>`;
+  `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">${my?'<button type="button" class="act lt" data-m="out">Tirar desta lista</button>':''}${t.mine?'<button type="button" class="act lt" data-m="ren">Renomear</button><button type="button" class="act lt" data-m="del" style="color:var(--hot)">Apagar do celular</button>':''}${!t.mine?`<button type="button" class="act lt" data-m="dmp3">${/\.mp3$/i.test(t.src||'')?'Baixar MP3':'Baixar música'}</button><button type="button" class="act lt" data-m="dwav">Baixar WAV</button>`:''}${!t.mine&&admTok()?'<button type="button" class="act lt" data-m="odel" style="color:var(--hot)">Apagar para todos</button>':''}</div>`;
  $('#dlgOk').textContent='Salvar';$('#dlgOk').classList.remove('danger');
  const res=await new Promise(res=>{
   const done=v=>{d.close();$('#dlgB').onclick=null;$('#dlgF').onsubmit=null;res(v)};
@@ -214,6 +214,7 @@ async function menu(t){
  if(Array.isArray(res)){for(const l of myLists){const has=l.ids.includes(t.id),want=res.includes(l.id);if(has&&!want)l.ids=l.ids.filter(x=>x!==t.id);if(want&&!has)l.ids.push(t.id)}saveLists();render();toast('Listas atualizadas')}
  else if(res==='out'){my.ids=my.ids.filter(x=>x!==t.id);saveLists();render()}
  else if(res==='ren'){const n=await ask({title:'Renomear música',input:t.title||'',ok:'Salvar'});if(n){t.raw.title=n;await IDB.put(t.raw);await loadMine()}}
+ else if(res==='dmp3'||res==='dwav')dlTrack(t,res==='dwav');
  else if(res==='odel'){
   if(!await ask({title:'Apagar "'+(t.title||'esta música')+'" para todos?',body:'Ela some do tocador de todo mundo em cerca de 1 minuto. Não dá para desfazer.',ok:'Apagar',danger:true}))return;
   toast('Apagando…');
@@ -230,6 +231,33 @@ async function menu(t){
   await IDB.del(t.raw.id);if(urls[t.raw.id]){URL.revokeObjectURL(urls[t.raw.id]);delete urls[t.raw.id]}
   await loadMine();toast('Música apagada deste celular');
  }
+}
+
+/* ---------- download an official song (MP3 as published, or WAV made in the phone) ---------- */
+const safeName=n=>(String(n||'musica').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7e]/g,'').replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim()||'musica').slice(0,80);
+function saveBlob(b,name){const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
+function toWav(ab){
+ const ch=Math.min(2,ab.numberOfChannels),n=ab.length,sr=ab.sampleRate,buf=new ArrayBuffer(44+n*ch*2),v=new DataView(buf);
+ const w=(o,str)=>{for(let i=0;i<str.length;i++)v.setUint8(o+i,str.charCodeAt(i))};
+ w(0,'RIFF');v.setUint32(4,36+n*ch*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,ch,true);
+ v.setUint32(24,sr,true);v.setUint32(28,sr*ch*2,true);v.setUint16(32,ch*2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*ch*2,true);
+ const d=[...Array(ch)].map((_,c)=>ab.getChannelData(c));let o=44;
+ for(let i=0;i<n;i++)for(let c=0;c<ch;c++){const x=Math.max(-1,Math.min(1,d[c][i]));v.setInt16(o,x<0?x*32768:x*32767,true);o+=2}
+ return new Blob([buf],{type:'audio/wav'});
+}
+let dlBusy=false;
+async function dlTrack(t,wav){
+ if(dlBusy){toast('Espere o download anterior terminar.');return}dlBusy=true;
+ const name=safeName(t.title),ext=(String(t.src||'').match(/\.(\w+)$/)||[,'mp3'])[1].toLowerCase();
+ try{
+  toast(wav?'Preparando o WAV… pode levar alguns segundos.':'Baixando…');
+  const r=await fetch(t.src);if(!r.ok)throw new Error('http '+r.status);
+  if(!wav){saveBlob(await r.blob(),name+'.'+ext);toast('Download iniciado.');return}
+  const data=await r.arrayBuffer(),O=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+  const ab=await new Promise((ok,bad)=>{const oc=new O(2,1,44100);const p=oc.decodeAudioData(data,ok,bad);if(p&&p.then)p.then(ok,bad)});
+  saveBlob(toWav(ab),name+'.wav');toast('Download do WAV iniciado.');
+ }catch(e){console.error(e);toast('Não consegui baixar agora. Verifique a internet e tente de novo.')}
+ finally{dlBusy=false}
 }
 
 /* ---------- own songs from the phone ---------- */
