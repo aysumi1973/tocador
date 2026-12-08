@@ -92,7 +92,7 @@ function load(go){
  au.src=t.mine?mineUrl(t.raw):t.src;
  advancing=false;
  if(go)playSafe();
- lyLoad(t);updNow();
+ lyLoad(t);envBuild(t);updNow();
 }
 function stop(){au.pause();updNow()}
 function next(auto){
@@ -298,6 +298,7 @@ function vuInit(){
   VU.buf=new Float32Array(2048);VU.fb=new Uint8Array(1024);VU.ctx=ctx;VU.real=true;eqApply();
  }catch(e){VU.real=false}
 }
+['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{if(VU.ctx&&VU.ctx.state!=='running')VU.ctx.resume().catch(()=>{})},true));
 au.addEventListener('play',()=>{vuInit();if(VU.ctx&&VU.ctx.state!=='running')VU.ctx.resume().catch(()=>{})});
 document.addEventListener('visibilitychange',()=>{if(VU.ctx&&VU.ctx.state!=='running'&&!au.paused)VU.ctx.resume().catch(()=>{})});
 const STY=[['classic','Ponteiro clássico'],['blue','Ponteiro azul'],['led','LED'],['spec','Espectro'],['wave','Onda']];
@@ -372,6 +373,34 @@ function drawWave(g,W,H,on){
    const X=i/n*W,Y=H/2-Math.max(-1,Math.min(1,y))*H*.45;i?g.lineTo(X,Y):g.moveTo(X,Y)}
   g.stroke()});g.shadowBlur=0;
 }
+
+/* ---------- song level map: the real loudness of each moment, read from the file itself ----------
+   Used when the browser cannot hand live audio to the meters (iPhone/iPad, or a suspended audio engine),
+   so the meters still follow the music exactly, by the playback time. */
+const ENV={key:'',rate:25,L:null,R:null,LO:null,MI:null,HI:null,n:0};
+let envJob=0;
+async function envBuild(t){
+ const key=t.id;if(ENV.key===key)return;ENV.key=key;ENV.n=0;const job=++envJob;
+ try{
+  const buf=t.mine?await t.raw.blob.arrayBuffer():await (await fetch(t.src)).arrayBuffer();if(job!==envJob)return;
+  const O=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+  const ab=await new Promise((ok,bad)=>{const oc=new O(2,1,44100);const r=oc.decodeAudioData(buf,ok,bad);if(r&&r.then)r.then(ok,bad)});
+  if(job!==envJob)return;
+  const sr=ab.sampleRate,hop=Math.round(sr/ENV.rate),n=Math.floor(ab.length/hop);
+  const c0=ab.getChannelData(0),c1=ab.numberOfChannels>1?ab.getChannelData(1):c0;
+  const L=new Float32Array(n),R=new Float32Array(n),LO=new Float32Array(n),MI=new Float32Array(n),HI=new Float32Array(n);
+  const aLo=1-Math.exp(-2*Math.PI*250/sr),aHi=1-Math.exp(-2*Math.PI*3500/sr);let lp1=0,lp2=0;
+  for(let f=0;f<n;f++){let sl=0,sr2=0,el=0,em=0,eh=0;const o=f*hop;
+   for(let i=o;i<o+hop;i++){const a=c0[i],b=c1[i],m=(a+b)*.5;sl+=a*a;sr2+=b*b;
+    lp1+=aLo*(m-lp1);lp2+=aHi*(m-lp2);const lo=lp1,hi=m-lp2,mi=lp2-lp1;el+=lo*lo;em+=mi*mi;eh+=hi*hi}
+   const v=e=>{const r=Math.sqrt(e/hop);return r>1e-5?pos(20*Math.log10(r)+10):0};
+   L[f]=v(sl);R[f]=v(sr2);LO[f]=v(el*1.0);MI[f]=v(em*2.5);HI[f]=v(eh*8)}
+  if(job!==envJob||ENV.key!==key)return;
+  Object.assign(ENV,{L,R,LO,MI,HI,n});
+ }catch(e){if(ENV.key===key)ENV.key=''}
+}
+function envAt(time){if(!ENV.n||ENV.key!==queue[qi])return null;const f=Math.min(ENV.n-1,Math.max(0,Math.floor(time*ENV.rate)));
+ return{l:ENV.L[f],r:ENV.R[f],lo:ENV.LO[f],mi:ENV.MI[f],hi:ENV.HI[f]}}
 let vuLast=performance.now(),fakeT=0;
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 function vuTick(now){
@@ -380,14 +409,19 @@ function vuTick(now){
  let tgt=[0,0],bins=new Array(32).fill(0);
  if(real){
   tgt=VU.an.map(a=>{a.getFloatTimeDomainData(VU.buf);let s=0;for(let i=0;i<VU.buf.length;i++)s+=VU.buf[i]*VU.buf[i];
-   const rms=Math.sqrt(s/VU.buf.length);return rms>1e-5?pos(20*Math.log10(rms)+15):0});
-  if(tgt[0]+tgt[1]===0){VU.zeroT+=dt;if(VU.zeroT>3&&au.currentTime>3)VU.real=false}else VU.zeroT=0;
+   const rms=Math.sqrt(s/VU.buf.length);return rms>1e-5?pos(20*Math.log10(rms)+10):0});
+  /* analyser silent while the song is clearly loud: the browser is not feeding it, use the song's own levels */
+  const ev=envAt(au.currentTime);if(ev&&tgt[0]+tgt[1]<.02&&ev.l+ev.r>.6){VU.zeroT+=dt;if(VU.zeroT>1.5)VU.real=false}else VU.zeroT=0;
   if(sty==='spec'){const ny=VU.ctx.sampleRate/2,L=VU.fb.length;
    for(const a of VU.an){a.getByteFrequencyData(VU.fb);
     for(let k=0;k<32;k++){const f0=40*Math.pow(16000/40,k/32),f1=40*Math.pow(16000/40,(k+1)/32);
      let i0=Math.floor(f0/ny*L),i1=Math.max(i0+1,Math.ceil(f1/ny*L)),m=0;for(let i=i0;i<i1&&i<L;i++)m=Math.max(m,VU.fb[i]);bins[k]+=m/255/2}}}
  }else if(playing){fakeT+=dt;const b=.62+.16*Math.sin(fakeT*2.1)+.1*Math.sin(fakeT*5.3);tgt=[b+.06*Math.sin(fakeT*7.7),b+.06*Math.sin(fakeT*6.1+1)];
-  for(let k=0;k<32;k++)bins[k]=Math.max(0,Math.min(1,(.75-k/60)*b+.18*Math.sin(fakeT*(3+k*.37)+k)+.08*Math.sin(fakeT*11+k*2)))}
+  for(let k=0;k<32;k++)bins[k]=Math.max(0,Math.min(1,(.75-k/60)*b+.18*Math.sin(fakeT*(3+k*.37)+k)+.08*Math.sin(fakeT*11+k*2)));
+  const ev=envAt(au.currentTime);
+  if(ev){tgt=[ev.l,ev.r];
+   for(let k=0;k<32;k++){const x=k/31,band=x<.5?ev.lo*(1-x*2)+ev.mi*(x*2):ev.mi*(2-x*2)+ev.hi*(x*2-1);
+    bins[k]=Math.max(0,Math.min(1,band*(.92+.08*Math.sin(fakeT*9+k*1.7))))}}}
  const rm=reduce.matches,ease=(v,t,tau)=>rm?t:v+(t-v)*(1-Math.exp(-dt/tau));
  VU.val=VU.val.map((v,i)=>ease(v,tgt[i],.09));
  VU.led=VU.led.map((v,i)=>ease(v,tgt[i],tgt[i]>v?.02:.12));
