@@ -11,7 +11,7 @@ let off={name:'Tocador',tracks:[],playlists:[]};   /* official catalog, managed 
 let mine=[];                                          /* this device's own songs (IndexedDB) */
 let myLists=LS.get('listas',[]);                      /* this device's own playlists */
 let view=LS.get('view','all'),q='',loaded=false;
-let queue=[],qi=-1,shuffle=LS.get('shuf',false),rep=LS.get('rep','off'),wake=null;
+let queue=[],qi=-1,shuffle=LS.get('shuf',false),rep=LS.get('rep','all')==='one'?'one':'all',wake=null;
 const prevSeen=LS.get('seen',0);
 let stName='Tocador';
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('s');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('s'),3200)};
@@ -97,14 +97,14 @@ function load(go){
 function stop(){au.pause();updNow()}
 function next(auto){
  if(!queue.length){const l=curList();if(l.length)playId(l[0].id);return}
- if(auto&&rep==='one'){au.currentTime=0;playSafe();return}
+ if(auto&&rep==='one'){au.currentTime=0;advancing=false;playSafe();return}
  qi++;
- if(qi>=queue.length){if(rep==='all'||!auto){qi=0}else{qi=queue.length-1;stop();return}}
+ if(qi>=queue.length)qi=0; /* the list never stops: after the last song it starts again from the first */
  load(true);
 }
 function prev(){
  if(au.currentTime>3||!queue.length){au.currentTime=0;return}
- qi=qi>0?qi-1:(rep==='all'?queue.length-1:0);load(true);
+ qi=qi>0?qi-1:queue.length-1;load(true);
 }
 function toggle(){
  if(!au.src){const l=curList();if(l.length)playId(shuffle?l[Math.floor(Math.random()*l.length)].id:l[0].id);return}
@@ -120,7 +120,7 @@ function updNow(){
  document.body.classList.toggle('playing',pl);
  for(const b of [$('#bPlay'),$('#cPlay')]){b.innerHTML=ico(pl?'pause':'play');b.setAttribute('aria-label',pl?'Pausar':'Tocar')}
  $('#bShuf').classList.toggle('on',shuffle);$('#bShuf').setAttribute('aria-pressed',shuffle);
- $('#bRep').classList.toggle('on',rep!=='off');$('#repTag').textContent=rep==='one'?'1':'';
+ $('#bRep').classList.toggle('on',rep==='one');$('#repTag').textContent=rep==='one'?'1':'';
  $('#bRep').setAttribute('aria-label','Repetir: '+({off:'desligado',all:'todas',one:'uma'})[rep]);
  try{if('mediaSession'in navigator&&t){navigator.mediaSession.metadata=new MediaMetadata({title,artist:stName,album:viewName(),artwork:[{src:'icons/icon-512.png',sizes:'512x512',type:'image/png'}]});navigator.mediaSession.playbackState=pl?'playing':'paused'}}catch(e){}
  render();
@@ -136,7 +136,18 @@ function playSafe(){const p=au.play();if(p&&p.catch)p.then(()=>{pendingPlay=fals
 au.addEventListener('timeupdate',()=>{const d=au.duration;
  if(!advancing&&rep!=='one'&&!au.paused&&isFinite(d)&&d>2&&d-au.currentTime<0.25){advancing=true;next(true)}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&pendingPlay&&au.src)playSafe()});
-au.addEventListener('playing',()=>{pendingPlay=false});
+au.addEventListener('playing',()=>{pendingPlay=false;retries=0});
+/* Safety net, once per second: if a song reached its end and nothing moved on (some phones skip the
+   'ended' signal or refuse the first play() with the screen locked), move on or try again. */
+let userPaused=false,retries=0;
+au.addEventListener('pause',()=>{if(!au.ended&&!(isFinite(au.duration)&&au.duration-au.currentTime<0.4))userPaused=true});
+au.addEventListener('play',()=>{userPaused=false});
+setInterval(()=>{
+ if(!au.src||userPaused||advancing)return;
+ const d=au.duration,atEnd=au.ended||(isFinite(d)&&d>2&&au.currentTime>=d-0.15);
+ if(atEnd){advancing=true;next(true);return}
+ if(pendingPlay&&au.paused&&retries<8){retries++;playSafe()}
+},1000);
 au.addEventListener('error',()=>{if(au.src){toast('Não consegui tocar esta música. Pulando para a próxima.');setTimeout(()=>next(true),800)}});
 let seeking=false;
 au.addEventListener('timeupdate',()=>{
@@ -151,8 +162,8 @@ $('#bPlay').onclick=toggle;$('#cPlay').onclick=toggle;
 $('#bNext').onclick=()=>next(false);$('#cNext').onclick=()=>next(false);
 $('#bPrev').onclick=prev;$('#cPrev').onclick=prev;
 $('#bShuf').onclick=()=>{shuffle=!shuffle;LS.set('shuf',shuffle);const cur=queue[qi];if(cur)buildQueue(cur);updNow();toast(shuffle?'Ordem aleatória ligada':'Ordem aleatória desligada')};
-$('#bRep').onclick=()=>{rep={off:'all',all:'one',one:'off'}[rep];LS.set('rep',rep);updNow();
- toast({off:'Repetir desligado',all:'Repetindo a lista toda',one:'Repetindo esta música'}[rep])};
+$('#bRep').onclick=()=>{rep=rep==='one'?'all':'one';LS.set('rep',rep);updNow();
+ toast(rep==='one'?'Repetindo esta música':'Tocando a lista toda, sem parar')};
 
 /* car mode */
 const getWake=async()=>{try{wake=await navigator.wakeLock.request('screen')}catch(e){}};
