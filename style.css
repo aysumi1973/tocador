@@ -15,6 +15,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 .deck{background:radial-gradient(120% 140% at 85% 0%,#7a1a52 0%,var(--wine) 40%,var(--deep) 100%);color:var(--rose)}
 .top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .st{font-weight:800;font-size:17px;flex:1}
+.tb{display:flex;gap:10px}
+@media(max-width:560px){.st{flex-basis:100%}.tb{flex:1;gap:8px}.tb .pill{flex:1;padding:6px 8px;font-size:14px;line-height:1.15}}
 .st button{min-height:auto;padding:0;font-weight:800}
 .pill{background:rgba(255,230,240,.12);padding:0 16px;font-weight:600;border-radius:999px;font-size:15px}
 .pill.y{background:var(--sun);color:var(--deep)}
@@ -116,15 +118,17 @@ dialog input[type=text]{width:100%;min-height:48px;padding:0 14px;border-radius:
 .carL{margin:8px 0 0;font-size:clamp(22px,5.5vw,40px);line-height:1.2;font-weight:700;color:var(--sun);min-height:1.2em;overflow-wrap:anywhere}
 
 /* Now playing: a turning record with a tonearm */
-#nowBox{cursor:pointer;border-radius:12px}
-#nowBox:focus-visible{outline:3px solid var(--sun);outline-offset:4px}
+
+
 .np{position:fixed;inset:0;z-index:8;display:none;flex-direction:column;align-items:center;justify-content:safe center;gap:14px;overflow-y:auto;color:var(--rose);
  padding:max(14px,env(safe-area-inset-top)) max(5vw,16px) max(20px,env(safe-area-inset-bottom));
  background:radial-gradient(90% 60% at 50% 30%,hsl(var(--hue,320) 60% 30%),var(--deep) 75%)}
 .np.s{display:flex}
 .npTop{width:100%;max-width:560px;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .npTop span{font-weight:600;color:#e7b9cf;font-size:15px}
-.npDisc{position:relative;width:min(78vw,46vh,400px);aspect-ratio:1;margin:6px 0}
+.npStage{display:flex;align-items:center;justify-content:center;gap:clamp(14px,3vw,28px);width:100%;max-width:760px}
+.npDisc{position:relative;flex:none;width:min(56vw,40vh,380px);aspect-ratio:1;margin:6px 0}
+.npVu{flex:none;width:min(30vw,22vh,220px);aspect-ratio:3/4;border-radius:10px;box-shadow:0 14px 30px rgba(0,0,0,.45)}
 .disc{position:absolute;inset:0;border-radius:50%;box-shadow:0 24px 50px rgba(0,0,0,.55),inset 0 0 0 2px rgba(255,255,255,.06);
  background:radial-gradient(circle,transparent 31%,rgba(255,255,255,.05) 31.5%,transparent 33%),
   conic-gradient(from 30deg,rgba(255,255,255,.18),transparent 12%,transparent 38%,rgba(255,255,255,.12) 50%,transparent 62%,transparent 88%,rgba(255,255,255,.18)),

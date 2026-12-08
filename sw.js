@@ -1,7 +1,7 @@
 /* Keeps the app working with a weak signal: the app files come from the network first, and from this cache when offline.
    Songs are never cached here (they stream normally); the admin page is never cached. */
-const C='tocador-v6';
-const SHELL=['./','index.html','style.css?v=6','app.js?v=6','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
+const C='tocador-v7';
+const SHELL=['./','index.html','style.css?v=7','app.js?v=7','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL)).catch(()=>{}));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))));self.clients.claim()});
 self.addEventListener('fetch',e=>{
