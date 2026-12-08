@@ -256,8 +256,8 @@ const EQF=[32,64,125,250,500,1000,2000,4000,8000,16000];
 const EQP=[['normal','Normal',[0,0,0,0,0,0,0,0,0,0]],['carro','Carro',[4,3,2,0,-1,0,1,2,3,3]],['graves','Graves forte',[6,5,4,2,0,0,0,0,0,0]],
  ['vocal','Voz',[-2,-2,-1,0,2,4,4,3,1,0]],['rock','Rock',[4,3,1,-1,-2,-1,1,3,4,4]],['eletro','Eletrônica',[5,4,2,0,-2,0,1,2,4,5]],
  ['acustico','Acústico',[2,2,1,1,0,1,2,3,2,1]],['agudos','Agudos',[0,0,0,0,0,1,2,4,5,6]]];
-const EQ={on:false,g:new Array(10).fill(0),p:'normal'};
-try{const v=JSON.parse(localStorage.getItem('eq')||'null');if(v&&Array.isArray(v.g)&&v.g.length===10){EQ.on=!!v.on;EQ.g=v.g.map(x=>Math.max(-12,Math.min(12,+x||0)));EQ.p=String(v.p||'')}}catch(e){}
+const EQ={on:false,g:new Array(10).fill(0),p:'normal',boost:false};
+try{const v=JSON.parse(localStorage.getItem('eq')||'null');if(v&&Array.isArray(v.g)&&v.g.length===10){EQ.on=!!v.on;EQ.g=v.g.map(x=>Math.max(-12,Math.min(12,+x||0)));EQ.p=String(v.p||'');EQ.boost=!!v.boost}}catch(e){}
 const eqSave=()=>{try{localStorage.setItem('eq',JSON.stringify(EQ))}catch(e){}};
 const fLbl=f=>f>=1000?(f/1000)+'k':String(f);
 const mkFilters=ctx=>EQF.map((f,i)=>{const b=ctx.createBiquadFilter();b.type=i===0?'lowshelf':i===9?'highshelf':'peaking';b.frequency.value=f;b.Q.value=1.4;return b});
@@ -265,7 +265,34 @@ function eqApply(){
  if(!VU.flt)return;const t=VU.ctx.currentTime,mx=Math.max(0,...EQ.g);
  VU.flt.forEach((f,i)=>f.gain.setTargetAtTime(EQ.on?EQ.g[i]:0,t,.03));
  VU.pre.gain.setTargetAtTime(EQ.on?Math.pow(10,-mx*.6/20):1,t,.03);
+ if(VU.bst){const b=EQ.boost;VU.bst.dry.gain.setTargetAtTime(b?0:1,t,.05);VU.bst.wet.gain.setTargetAtTime(b?1:0,t,.05)}
 }
+/* "Som turbinado": stronger bass and treble, wider stereo, louder without distortion (compressor + limiter). */
+function mkBoost(ctx,inp,out){
+ const dry=ctx.createGain(),wet=ctx.createGain();dry.gain.value=1;wet.gain.value=0;
+ const lo=ctx.createBiquadFilter();lo.type='lowshelf';lo.frequency.value=90;lo.gain.value=6;
+ const pu=ctx.createBiquadFilter();pu.type='peaking';pu.frequency.value=3200;pu.Q.value=.9;pu.gain.value=2;
+ const hi=ctx.createBiquadFilter();hi.type='highshelf';hi.frequency.value=9000;hi.gain.value=4.5;
+ const st=ctx.createGain();st.channelCount=2;st.channelCountMode='explicit';st.channelInterpretation='speakers';
+ const sp=ctx.createChannelSplitter(2),mg=ctx.createChannelMerger(2),w=1.45,a=(1+w)/2,c=(1-w)/2;
+ const g=v=>{const n=ctx.createGain();n.gain.value=v;return n};
+ const LL=g(a),RL=g(c),RR=g(a),LR=g(c);
+ sp.connect(LL,0);sp.connect(LR,0);sp.connect(RR,1);sp.connect(RL,1);LL.connect(mg,0,0);RL.connect(mg,0,0);RR.connect(mg,0,1);LR.connect(mg,0,1);
+ const cp=ctx.createDynamicsCompressor();cp.threshold.value=-26;cp.knee.value=18;cp.ratio.value=3.5;cp.attack.value=.006;cp.release.value=.22;
+ const mk=g(Math.pow(10,5/20));
+ const lim=ctx.createDynamicsCompressor();lim.threshold.value=-4;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=.001;lim.release.value=.08;
+ inp.connect(dry);dry.connect(out);
+ inp.connect(lo);lo.connect(pu);pu.connect(hi);hi.connect(st);st.connect(sp);mg.connect(cp);cp.connect(mk);mk.connect(lim);const ce=g(.94);lim.connect(ce);ce.connect(wet);wet.connect(out);
+ return {dry,wet};
+}
+function boostRender(){
+ $('#boost').setAttribute('aria-pressed',EQ.boost);
+ $('#boostS').textContent=EQ.boost?'Ligado: graves e agudos realçados, volume maior sem distorcer e som mais aberto.':'Desligado. Toque para deixar o som mais forte e encorpado.';
+}
+$('#boost').onclick=()=>{EQ.boost=!EQ.boost;
+ if(EQ.boost){if(isIOS)$('#eqNote').textContent='No iPhone, com o som turbinado ou o equalizador ligado, a música pode parar quando a tela bloqueia. No carro, use o Modo carro, que mantém a tela acesa.';
+  vuInit();if(VU.ctx&&VU.ctx.state!=='running')VU.ctx.resume().catch(()=>{})}
+ eqApply();eqSave();boostRender();eqRender()};
 let OC=null,OF=null;
 function eqCurve(){
  const c=$('#eqc');if(!c||c.offsetParent===null)return;
@@ -289,7 +316,7 @@ function eqRender(){
  $('#eqOn').checked=EQ.on;$('#eqv').classList.toggle('off',!EQ.on);
  $('#es').innerHTML=EQF.map((f,i)=>`<label class="eb"><b id="eqv${i}">${EQ.g[i]>0?'+':''}${EQ.g[i]}</b><input type="range" min="-12" max="12" step="1" value="${EQ.g[i]}" data-i="${i}" aria-label="${fLbl(f)} Hz"><span>${fLbl(f)}</span></label>`).join('');
  $('#ep').innerHTML=EQP.map(([k,n])=>`<button data-k="${k}" aria-pressed="${EQ.p===k}">${n}</button>`).join('');
- $('#eqBtn').classList.toggle('y',false);$('#eqBtn').textContent=EQ.on?'Equalizador: ligado':'Equalizador';
+ $('#eqBtn').classList.toggle('y',false);$('#eqBtn').textContent=EQ.on||EQ.boost?'Equalizador: ligado':'Equalizador';boostRender();
  eqCurve();
 }
 function eqTurnOn(){
@@ -311,10 +338,10 @@ new ResizeObserver(()=>eqCurve()).observe($('#eqc'));
 const VU={ctx:null,an:[],buf:null,fb:null,real:false,zeroT:0,val:[0,0],led:[0,0],pk:[{v:0,t:0},{v:0,t:0}],sp:new Array(32).fill(0),cap:new Array(32).fill(0)};
 const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 function vuInit(){
- if(VU.ctx||(isIOS&&!EQ.on))return;
+ if(VU.ctx||(isIOS&&!EQ.on&&!EQ.boost))return;
  try{const C=window.AudioContext||window.webkitAudioContext;const ctx=new C();
   const src=ctx.createMediaElementSource(au),sp=ctx.createChannelSplitter(2),pre=ctx.createGain(),flt=mkFilters(ctx);
-  src.connect(pre);let n=pre;for(const f of flt){n.connect(f);n=f}n.connect(ctx.destination);n.connect(sp);VU.flt=flt;VU.pre=pre;
+  const out=ctx.createGain();src.connect(pre);let n=pre;for(const f of flt){n.connect(f);n=f}VU.bst=mkBoost(ctx,n,out);out.connect(ctx.destination);out.connect(sp);VU.flt=flt;VU.pre=pre;
   VU.an=[0,1].map(i=>{const a=ctx.createAnalyser();a.fftSize=2048;a.smoothingTimeConstant=.6;sp.connect(a,i);return a});
   VU.buf=new Float32Array(2048);VU.fb=new Uint8Array(1024);VU.ctx=ctx;VU.real=true;eqApply();
  }catch(e){VU.real=false}

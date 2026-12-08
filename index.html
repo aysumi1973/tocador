@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 <title>Tocador</title>
 </head>
 <body>
@@ -78,6 +78,7 @@
 
 <div class="eqv" id="eqv" role="dialog" aria-label="Equalizador"><div class="eqw">
  <div class="eh"><h2>Equalizador</h2><label class="sw"><input type="checkbox" id="eqOn"> Ligado</label><button class="pill" id="eqX">Fechar</button></div>
+ <button class="boost" id="boost" aria-pressed="false"><span class="bI" aria-hidden="true"></span><span class="bT"><b>Som turbinado</b><small id="boostS">Desligado. Toque para deixar o som mais forte e encorpado.</small></span><span class="bSw" aria-hidden="true"><i></i></span></button>
  <div class="ec"><canvas id="eqc" aria-hidden="true"></canvas></div>
  <div class="es" id="es"></div>
  <div class="ep" id="ep" role="group" aria-label="Predefinições"></div>
@@ -112,6 +113,6 @@
 <dialog id="dlg"><form method="dialog" id="dlgF"><h3 id="dlgH"></h3><div id="dlgB"></div><div class="dlb"><button type="button" class="act lt" id="dlgNo">Cancelar</button><button class="act" id="dlgOk">OK</button></div></form></dialog>
 <div id="toast" role="status"></div>
 <audio id="au" preload="auto"></audio>
-<script src="app.js?v=10"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>
