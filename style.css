@@ -210,3 +210,42 @@ dialog input[type=text]{width:100%;min-height:48px;padding:0 14px;border-radius:
 .ib,.act,.pill{transition:transform .12s,background-color .2s}
 .ib:active,.act:active,.pill:active{transform:scale(.94)}
 @media(prefers-reduced-motion:reduce){.disc,.cd,.reel span{animation:none}.arm{transition:none}.swap,.np.s,.eqv.s,#car.s,.npDisc.swap,.list.enter .row{animation:none}}
+
+/* ---------- styles of the players (skins), from old rustic to futuristic ---------- */
+.npSk{margin:4px auto 0;width:100%}
+.np[data-k] .npVu,.np[data-k] .npLed{transition:box-shadow .3s}
+/* Rústico: wood and brass */
+.np[data-k=rust]{background:radial-gradient(90% 60% at 50% 30%,#5a3a22,#1e120a 78%)}
+.np[data-k=rust] .disc{background:radial-gradient(circle,transparent 31%,rgba(255,240,200,.05) 31.5%,transparent 33%),repeating-radial-gradient(circle,#18110c 0 2px,#22180f 2px 3px),#141008}
+.np[data-k=rust] .lab{background:radial-gradient(circle,#000 0 4%,transparent 4.5%),linear-gradient(135deg,#c8963e,#7a4a1c)}
+.np[data-k=rust] .arm::after{background:linear-gradient(#e3c27a,#9a7232)}.np[data-k=rust] .arm::before{background:radial-gradient(circle,#f1d28a,#8a6424)}
+.np[data-k=rust] .arm i{background:linear-gradient(#d8b46a,#7d5a22)}
+.np[data-k=rust] .cdBox,.np[data-k=rust] .tape{background:repeating-linear-gradient(95deg,#6e4524 0 6px,#7a4f2b 6px 9px,#5f3b1e 9px 14px);box-shadow:0 24px 50px rgba(0,0,0,.6),inset 0 0 0 3px #3a2412}
+.np[data-k=rust] .tLab{background:linear-gradient(#8a5a2a 0 24%,#efdcb4 24% 100%)}
+.np[data-k=rust] .npVu,.np[data-k=rust] .npLed{box-shadow:0 0 0 5px #6e4524,0 14px 30px rgba(0,0,0,.5)}
+/* Hi-Fi prata: brushed aluminium */
+.np[data-k=hifi]{background:radial-gradient(90% 60% at 50% 30%,#3a3f47,#121418 78%)}
+.np[data-k=hifi] .cdBox,.np[data-k=hifi] .tape{background:repeating-linear-gradient(90deg,#c9ced6 0 1px,#b4bac3 1px 3px,#d3d8df 3px 4px);box-shadow:0 24px 50px rgba(0,0,0,.6),inset 0 1px 0 #fff}
+.np[data-k=hifi] .tLab{background:linear-gradient(#2a2f36 0 24%,#f4f5f7 24% 100%)}
+.np[data-k=hifi] .tBot{background:#8d939c}
+.np[data-k=hifi] .lab{background:radial-gradient(circle,#000 0 4%,transparent 4.5%),linear-gradient(135deg,#e9ecf0,#9aa1ab)}
+.np[data-k=hifi] .npVu,.np[data-k=hifi] .npLed{box-shadow:0 0 0 5px #b4bac3,0 14px 30px rgba(0,0,0,.5)}
+/* Moderno: dark glass, clean */
+.np[data-k=modern]{background:linear-gradient(180deg,#16181d,#08090b)}
+.np[data-k=modern] .disc{box-shadow:0 30px 60px rgba(0,0,0,.7),inset 0 0 0 1px rgba(255,255,255,.12)}
+.np[data-k=modern] .lab{background:radial-gradient(circle,#000 0 4%,transparent 4.5%),linear-gradient(135deg,#f2f4f7,#c2c8d0)}
+.np[data-k=modern] .cdBox{background:linear-gradient(150deg,rgba(255,255,255,.08),rgba(255,255,255,.02));backdrop-filter:blur(8px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.np[data-k=modern] .tape{background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.04));box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),0 24px 50px rgba(0,0,0,.6)}
+.np[data-k=modern] .tLab{background:linear-gradient(#e9edf2 0 24%,#1d2026 24% 100%)}.np[data-k=modern] .tLab b,.np[data-k=modern] .tLab em{color:#111;text-shadow:none}
+.np[data-k=modern] .ib.big{background:#e9edf2;color:#111}
+/* Futurista: neon */
+.np[data-k=neon]{background:linear-gradient(rgba(63,240,255,.06) 1px,transparent 1px) 0 0/100% 32px,linear-gradient(90deg,rgba(255,43,214,.05) 1px,transparent 1px) 0 0/32px 100%,radial-gradient(80% 55% at 50% 30%,#1a0b3a,#02030a 80%)}
+.np[data-k=neon] .disc{box-shadow:0 0 0 2px #3ff0ff,0 0 28px rgba(63,240,255,.6),0 0 60px rgba(255,43,214,.35)}
+.np[data-k=neon] .lab{background:radial-gradient(circle,#000 0 4%,transparent 4.5%),conic-gradient(#3ff0ff,#9b6bff,#ff2bd6,#3ff0ff)}
+.np[data-k=neon] .cdBox,.np[data-k=neon] .tape{background:#05060f;box-shadow:0 0 0 2px #ff2bd6,0 0 26px rgba(255,43,214,.55),inset 0 0 30px rgba(63,240,255,.15)}
+.np[data-k=neon] .cd{box-shadow:0 0 24px rgba(63,240,255,.6)}
+.np[data-k=neon] .tLab{background:linear-gradient(#ff2bd6 0 24%,#0b0e22 24% 100%);box-shadow:inset 0 0 0 1px #3ff0ff}
+.np[data-k=neon] .tBot{background:#0b0e22}
+.np[data-k=neon] .npVu,.np[data-k=neon] .npLed{box-shadow:0 0 0 2px #3ff0ff,0 0 24px rgba(63,240,255,.5)}
+.np[data-k=neon] .ib.big{background:#3ff0ff;color:#02030a;box-shadow:0 0 24px rgba(63,240,255,.7)}
+.np[data-k=neon] h2{text-shadow:0 0 14px rgba(63,240,255,.7)}

@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 <title>Tocador</title>
 </head>
 <body>
@@ -92,6 +92,7 @@
  <div class="npLyr" id="npLyr" hidden><span id="npP"></span><b id="npC"></b><span id="npN"></span></div>
  <div class="seek"><span id="npCur">0:00</span><input type="range" id="npSeek" min="0" max="1000" value="0" aria-label="Posição da música"><span id="npDur">0:00</span></div>
  <div class="ctl"><button class="ib" id="npPrev" aria-label="Anterior"><svg><use href="#i-prev"/></svg></button><button class="ib big" id="npPlay" aria-label="Tocar"><svg><use href="#i-play"/></svg></button><button class="ib" id="npNext" aria-label="Próxima"><svg><use href="#i-next"/></svg></button></div>
+ <div class="vs npSk" id="npSk" role="group" aria-label="Estilo do tocador"></div>
 </div>
 <div class="eqv" id="lyv" role="dialog" aria-label="Letra"><div class="eqw">
  <div class="eh"><h2 id="lyvT">Letra</h2><button class="pill" id="lyX">Fechar</button></div>
@@ -111,6 +112,6 @@
 <dialog id="dlg"><form method="dialog" id="dlgF"><h3 id="dlgH"></h3><div id="dlgB"></div><div class="dlb"><button type="button" class="act lt" id="dlgNo">Cancelar</button><button class="act" id="dlgOk">OK</button></div></form></dialog>
 <div id="toast" role="status"></div>
 <audio id="au" preload="auto"></audio>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>
