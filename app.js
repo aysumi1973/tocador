@@ -6,6 +6,7 @@ const fmt=s=>{s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+':'+String(
 const ico=n=>`<svg><use href="#i-${n}"/></svg>`;
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const au=$('#au');
+let needRender=false,userPaused=false,retries=0,switching=false;
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let off={name:'Tocador',tracks:[],playlists:[]};   /* official catalog, managed by the admin */
 let mine=[];                                          /* this device's own songs (IndexedDB) */
@@ -89,12 +90,26 @@ function buildQueue(startId){
 function playId(id){buildQueue(id);load(true)}
 function load(go){
  const t=byId(queue[qi]);if(!t){stop();return}
- au.src=t.mine?mineUrl(t.raw):t.src;
+ let src=t.mine?mineUrl(t.raw):t.src;
+ if(PF.cur){URL.revokeObjectURL(PF.cur);PF.cur=''}
+ if(!t.mine&&PF.id===t.id&&PF.url){src=PF.url;PF.cur=PF.url;PF.id='';PF.url=''}
+ switching=true;userPaused=false;au.src=src;
  advancing=false;
  if(go)playSafe();
  lyLoad(t);envBuild(t);updNow();swap('#nowT','#npT','.npDisc','.cdBox','.tape');
 }
 function stop(){au.pause();updNow()}
+/* The next official song is downloaded ahead of time while this one plays, so the switch is instant even
+   with the screen off or another app open (no waiting for the network in the background). */
+const PF={id:'',url:'',cur:'',job:0};
+function prefetchNext(){
+ if(!queue.length||rep==='one')return;const t=byId(queue[(qi+1)%queue.length]);if(!t||t.mine||PF.id===t.id||queue[qi]===t.id)return;
+ if(navigator.connection&&navigator.connection.saveData)return;
+ if((off.tracks.find(x=>'o:'+x.id===t.id)||{}).size>40e6)return;
+ const job=++PF.job;
+ fetch(t.src).then(r=>r.ok?r.blob():Promise.reject(r.status)).then(b=>{if(job!==PF.job)return;if(PF.url)URL.revokeObjectURL(PF.url);PF.id=t.id;PF.url=URL.createObjectURL(b)}).catch(()=>{});
+}
+let pfT=0;
 function next(auto){
  if(!queue.length){const l=curList();if(l.length)playId(l[0].id);return}
  if(auto&&rep==='one'){au.currentTime=0;advancing=false;playSafe();return}
@@ -123,10 +138,13 @@ function updNow(){
  $('#bRep').classList.toggle('on',rep==='one');$('#repTag').textContent=rep==='one'?'1':'';
  $('#bRep').setAttribute('aria-label','Repetir: '+({off:'desligado',all:'todas',one:'uma'})[rep]);
  try{if('mediaSession'in navigator&&t){navigator.mediaSession.metadata=new MediaMetadata({title,artist:stName,album:viewName(),artwork:[{src:'icons/icon-512.png',sizes:'512x512',type:'image/png'}]});navigator.mediaSession.playbackState=pl?'playing':'paused'}}catch(e){}
+ if(document.hidden){needRender=true;return}
  if(typeof npSync==='function'&&$('#np').classList.contains('s'))npSync();
  render();
 }
-try{const ms=navigator.mediaSession;if(ms){ms.setActionHandler('play',()=>playSafe());ms.setActionHandler('pause',()=>au.pause());ms.setActionHandler('nexttrack',()=>next(false));ms.setActionHandler('previoustrack',prev)}}catch(e){}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&needRender){needRender=false;updNow()}});
+try{const ms=navigator.mediaSession;if(ms){ms.setActionHandler('play',()=>playSafe());ms.setActionHandler('pause',()=>au.pause());ms.setActionHandler('nexttrack',()=>next(false));ms.setActionHandler('previoustrack',prev);try{ms.setActionHandler('seekto',e=>{if(isFinite(e.seekTime))au.currentTime=e.seekTime})}catch(e){}}}catch(e){}
+let posT=0;au.addEventListener('timeupdate',()=>{const n=Date.now();if(n-posT<2000)return;posT=n;try{const d=au.duration;if(navigator.mediaSession&&navigator.mediaSession.setPositionState&&isFinite(d)&&d>0)navigator.mediaSession.setPositionState({duration:d,playbackRate:au.playbackRate||1,position:Math.min(d,au.currentTime)})}catch(e){}});
 au.addEventListener('play',updNow);au.addEventListener('pause',updNow);
 au.addEventListener('ended',()=>{if(!advancing){advancing=true;next(true)}});
 /* Phones (especially with the screen locked) may refuse to start a new song once the previous one has fully
@@ -137,17 +155,17 @@ function playSafe(){const p=au.play();if(p&&p.catch)p.then(()=>{pendingPlay=fals
 au.addEventListener('timeupdate',()=>{const d=au.duration;
  if(!advancing&&rep!=='one'&&!au.paused&&isFinite(d)&&d>2&&d-au.currentTime<0.25){advancing=true;next(true)}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&pendingPlay&&au.src)playSafe()});
-au.addEventListener('playing',()=>{pendingPlay=false;retries=0});
+au.addEventListener('playing',()=>{pendingPlay=false;retries=0;switching=false;clearTimeout(pfT);pfT=setTimeout(prefetchNext,4000)});
 /* Safety net, once per second: if a song reached its end and nothing moved on (some phones skip the
    'ended' signal or refuse the first play() with the screen locked), move on or try again. */
-let userPaused=false,retries=0;
-au.addEventListener('pause',()=>{if(!au.ended&&!(isFinite(au.duration)&&au.duration-au.currentTime<0.4))userPaused=true});
+au.addEventListener('pause',()=>{if(switching)return;if(!au.ended&&!(isFinite(au.duration)&&au.duration-au.currentTime<0.4))userPaused=true});
 au.addEventListener('play',()=>{userPaused=false});
 setInterval(()=>{
- if(!au.src||userPaused||advancing)return;
+ if(!au.src||advancing)return;
+ if(userPaused&&!switching)return;
  const d=au.duration,atEnd=au.ended||(isFinite(d)&&d>2&&au.currentTime>=d-0.15);
  if(atEnd){advancing=true;next(true);return}
- if(pendingPlay&&au.paused&&retries<8){retries++;playSafe()}
+ if((pendingPlay||switching)&&au.paused&&retries<20){retries++;playSafe()}
 },1000);
 au.addEventListener('error',()=>{if(au.src){toast('Não consegui tocar esta música. Pulando para a próxima.');setTimeout(()=>next(true),800)}});
 let seeking=false;
@@ -319,7 +337,7 @@ function boostRender(){
  $('#boostS').textContent=EQ.boost?'Ligado: graves e agudos realçados, volume maior sem distorcer e som mais aberto.':'Desligado. Toque para deixar o som mais forte e encorpado.';
 }
 $('#boost').onclick=()=>{EQ.boost=!EQ.boost;
- if(EQ.boost){if(isIOS)$('#eqNote').textContent='No iPhone, com o som turbinado ou o equalizador ligado, a música pode parar quando a tela bloqueia. No carro, use o Modo carro, que mantém a tela acesa.';
+ if(EQ.boost){if(isMob)$('#eqNote').textContent='No celular, com o som turbinado ou o equalizador ligado, a música pode parar quando a tela bloqueia. No carro, use o Modo carro, que mantém a tela acesa.';
   vuInit();if(VU.ctx&&VU.ctx.state!=='running')VU.ctx.resume().catch(()=>{})}
  eqApply();eqSave();boostRender();eqRender()};
 let OC=null,OF=null;
@@ -350,7 +368,7 @@ function eqRender(){
 }
 function eqTurnOn(){
  if(EQ.on)return;EQ.on=true;
- if(isIOS)$('#eqNote').textContent='No iPhone, com o equalizador ligado, a música pode parar quando a tela bloqueia. No carro, use o Modo carro, que mantém a tela acesa.';
+ if(isMob)$('#eqNote').textContent='No celular, com o equalizador ligado, a música pode parar quando a tela bloqueia. No carro, use o Modo carro, que mantém a tela acesa.';
  vuInit();if(VU.ctx&&VU.ctx.state!=='running')VU.ctx.resume().catch(()=>{});
 }
 $('#es').addEventListener('input',e=>{const i=+e.target.dataset.i;if(isNaN(i))return;EQ.g[i]=+e.target.value;EQ.p='';
@@ -366,8 +384,9 @@ new ResizeObserver(()=>eqCurve()).observe($('#eqc'));
 /* ---------- VU meters ---------- */
 const VU={ctx:null,an:[],buf:null,fb:null,real:false,zeroT:0,val:[0,0],led:[0,0],pk:[{v:0,t:0},{v:0,t:0}],sp:new Array(32).fill(0),cap:new Array(32).fill(0)};
 const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isMob=isIOS||/Android|Mobile/i.test(navigator.userAgent);
 function vuInit(){
- if(VU.ctx||(isIOS&&!EQ.on&&!EQ.boost))return;
+ if(VU.ctx||(isMob&&!EQ.on&&!EQ.boost))return;
  try{const C=window.AudioContext||window.webkitAudioContext;const ctx=new C();
   const src=ctx.createMediaElementSource(au),sp=ctx.createChannelSplitter(2),pre=ctx.createGain(),flt=mkFilters(ctx);
   const out=ctx.createGain();src.connect(pre);let n=pre;for(const f of flt){n.connect(f);n=f}VU.bst=mkBoost(ctx,n,out);out.connect(ctx.destination);out.connect(sp);VU.flt=flt;VU.pre=pre;
@@ -470,6 +489,7 @@ function envBuild(t){
 }
 const yieldUI=()=>new Promise(r=>setTimeout(r,0));
 async function envRun(t){
+ if(document.hidden){const h=()=>{if(document.hidden)return;document.removeEventListener('visibilitychange',h);if(queue[qi]===t.id&&!au.paused)envRun(t)};document.addEventListener('visibilitychange',h);return}
  const key=t.id;if(ENV.key===key)return;ENV.key=key;ENV.n=0;const job=++envJob;
  try{
   if(navigator.connection&&navigator.connection.saveData)throw 0;
@@ -657,6 +677,7 @@ $('#npSeek').addEventListener('change',e=>{npSeeking=false;if(au.duration)au.cur
    On release the song continues from where the record was left. */
 const SC={key:'',data:null,sr:22050,job:0,ctx:null,node:null,on:false,p:0,tgt:0,ang:0,rot:0,start:0,was:false,cx:0,cy:0};
 async function scLoad(){
+ if(document.hidden)return;
  const t=byId(queue[qi]);if(!t||SC.key===t.id)return;SC.key=t.id;SC.data=null;const job=++SC.job;
  try{
   if(navigator.connection&&navigator.connection.saveData)return;
