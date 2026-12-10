@@ -317,17 +317,21 @@ function eqApply(){
 /* "Som turbinado": stronger bass and treble, wider stereo, louder without distortion (compressor + limiter). */
 function mkBoost(ctx,inp,out){
  const dry=ctx.createGain(),wet=ctx.createGain();dry.gain.value=1;wet.gain.value=0;
- const lo=ctx.createBiquadFilter();lo.type='lowshelf';lo.frequency.value=90;lo.gain.value=6;
- const pu=ctx.createBiquadFilter();pu.type='peaking';pu.frequency.value=3200;pu.Q.value=.9;pu.gain.value=2;
- const hi=ctx.createBiquadFilter();hi.type='highshelf';hi.frequency.value=9000;hi.gain.value=4.5;
+ const lo=ctx.createBiquadFilter();lo.type='lowshelf';lo.frequency.value=80;lo.gain.value=4;
+ const pu=ctx.createBiquadFilter();pu.type='peaking';pu.frequency.value=3200;pu.Q.value=.9;pu.gain.value=1.5;
+ const hi=ctx.createBiquadFilter();hi.type='highshelf';hi.frequency.value=9000;hi.gain.value=3.5;
  const st=ctx.createGain();st.channelCount=2;st.channelCountMode='explicit';st.channelInterpretation='speakers';
  const sp=ctx.createChannelSplitter(2),mg=ctx.createChannelMerger(2),w=1.45,a=(1+w)/2,c=(1-w)/2;
  const g=v=>{const n=ctx.createGain();n.gain.value=v;return n};
  const LL=g(a),RL=g(c),RR=g(a),LR=g(c);
  sp.connect(LL,0);sp.connect(LR,0);sp.connect(RR,1);sp.connect(RL,1);LL.connect(mg,0,0);RL.connect(mg,0,0);RR.connect(mg,0,1);LR.connect(mg,0,1);
- const cp=ctx.createDynamicsCompressor();cp.threshold.value=-26;cp.knee.value=18;cp.ratio.value=3.5;cp.attack.value=.006;cp.release.value=.22;
- const mk=g(Math.pow(10,5/20));
- const lim=ctx.createDynamicsCompressor();lim.threshold.value=-4;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=.001;lim.release.value=.08;
+ const cp=ctx.createDynamicsCompressor();cp.threshold.value=-26;cp.knee.value=30;cp.ratio.value=2;cp.attack.value=.03;cp.release.value=1.2;
+ const mk=g(Math.pow(10,6/20));
+ /* soft clipper instead of a fast limiter: it never turns the volume up and down, it only rounds off the
+    rare peaks above -4 dBFS, so there is no pumping */
+ const lim=ctx.createWaveShaper(),N=4096,cv=new Float32Array(N),T=.63;
+ for(let i=0;i<N;i++){const x=i/(N-1)*2-1,ax=Math.abs(x);cv[i]=ax<=T?x:Math.sign(x)*(T+(1-T)*Math.tanh((ax-T)/(1-T)))*.98}
+ lim.curve=cv;lim.oversample='2x';
  inp.connect(dry);dry.connect(out);
  inp.connect(lo);lo.connect(pu);pu.connect(hi);hi.connect(st);st.connect(sp);mg.connect(cp);cp.connect(mk);mk.connect(lim);const ce=g(.94);lim.connect(ce);ce.connect(wet);wet.connect(out);
  return {dry,wet};
