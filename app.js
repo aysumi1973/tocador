@@ -6,7 +6,7 @@ const fmt=s=>{s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+':'+String(
 const ico=n=>`<svg><use href="#i-${n}"/></svg>`;
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const au=$('#au');
-let needRender=false,userPaused=false,retries=0,switching=false;
+let needRender=false,userPaused=false,retries=0,switching=false,lastPos=-1,lastMove=Date.now(),recov=0;
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let off={name:'Tocador',tracks:[],playlists:[]};   /* official catalog, managed by the admin */
 let mine=[];                                          /* this device's own songs (IndexedDB) */
@@ -93,7 +93,7 @@ function load(go){
  let src=t.mine?mineUrl(t.raw):t.src;
  if(PF.cur){URL.revokeObjectURL(PF.cur);PF.cur=''}
  if(!t.mine&&PF.id===t.id&&PF.url){src=PF.url;PF.cur=PF.url;PF.id='';PF.url=''}
- switching=true;userPaused=false;au.src=src;
+ switching=true;userPaused=false;recov=0;lastMove=Date.now();au.src=src;
  advancing=false;
  if(go)playSafe();
  lyLoad(t);envBuild(t);updNow();swap('#nowT','#npT','.npDisc','.cdBox','.tape');
@@ -160,12 +160,28 @@ au.addEventListener('playing',()=>{pendingPlay=false;retries=0;switching=false;c
    'ended' signal or refuse the first play() with the screen locked), move on or try again. */
 au.addEventListener('pause',()=>{if(switching)return;if(!au.ended&&!(isFinite(au.duration)&&au.duration-au.currentTime<0.4))userPaused=true});
 au.addEventListener('play',()=>{userPaused=false});
+/* Also catches a song that is "playing" but whose time stopped moving (internet dropped in the background,
+   the phone froze the download): after 8 s it reloads the song where it was, and if that fails twice, or
+   the song was almost over, it moves on. And if the sound engine (equalizer / som turbinado) was put to
+   sleep by the phone, it is woken up. */
 setInterval(()=>{
+ if(VU.ctx&&VU.ctx.state!=='running'&&!au.paused)VU.ctx.resume().catch(()=>{});
  if(!au.src||advancing)return;
+ const now=Date.now(),d=au.duration,c=au.currentTime;
+ if(c!==lastPos){lastPos=c;lastMove=now}
+ if(au.paused&&!switching){lastMove=now}
  if(userPaused&&!switching)return;
- const d=au.duration,atEnd=au.ended||(isFinite(d)&&d>2&&au.currentTime>=d-0.15);
+ const atEnd=au.ended||(isFinite(d)&&d>2&&c>=d-0.15);
  if(atEnd){advancing=true;next(true);return}
- if((pendingPlay||switching)&&au.paused&&retries<20){retries++;playSafe()}
+ if((pendingPlay||switching)&&au.paused&&retries<30){retries++;playSafe()}
+ const busy=(typeof seeking!=='undefined'&&seeking)||(typeof npSeeking!=='undefined'&&npSeeking)||(typeof SC!=='undefined'&&SC.on);
+ if(now-lastMove>(switching?10000:8000)&&!busy&&!(au.paused&&pendingPlay&&!switching)){
+  lastMove=now;
+  if((isFinite(d)&&d-c<12)||recov>=2){recov=0;advancing=true;next(true);return}
+  recov++;const pos=c,s=au.src;switching=true;au.src=s;
+  au.addEventListener('loadedmetadata',()=>{try{if(pos>0)au.currentTime=pos}catch(e){}},{once:true});
+  playSafe();
+ }
 },1000);
 au.addEventListener('error',()=>{if(au.src){toast('Não consegui tocar esta música. Pulando para a próxima.');setTimeout(()=>next(true),800)}});
 let seeking=false;
@@ -396,6 +412,7 @@ function vuInit(){
   const out=ctx.createGain();src.connect(pre);let n=pre;for(const f of flt){n.connect(f);n=f}VU.bst=mkBoost(ctx,n,out);out.connect(ctx.destination);out.connect(sp);VU.flt=flt;VU.pre=pre;
   VU.an=[0,1].map(i=>{const a=ctx.createAnalyser();a.fftSize=2048;a.smoothingTimeConstant=.6;sp.connect(a,i);return a});
   VU.buf=new Float32Array(2048);VU.fb=new Uint8Array(1024);VU.ctx=ctx;VU.real=true;eqApply();
+  ctx.onstatechange=()=>{if(ctx.state!=='running'&&ctx.state!=='closed'&&!au.paused)ctx.resume().catch(()=>{})};
  }catch(e){VU.real=false}
 }
 ['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{if(VU.ctx&&VU.ctx.state!=='running')VU.ctx.resume().catch(()=>{})},true));
