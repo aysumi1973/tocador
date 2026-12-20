@@ -10,7 +10,8 @@ const au=$('#au');
 const DIAG=(()=>{try{return JSON.parse(localStorage.getItem('diag')||'[]')}catch(e){return []}})();let diagT=0;
 function dlog(ev,extra){try{const d=new Date(),a=document.getElementById('au');
  DIAG.push([d.toLocaleTimeString('pt-BR')+' '+(d.getDate())+'/'+(d.getMonth()+1),ev,a&&isFinite(a.currentTime)?a.currentTime.toFixed(0)+'s':'',document.hidden?'oculto':'visível',extra||''].filter(Boolean).join(' · '));
- if(DIAG.length>300)DIAG.splice(0,DIAG.length-300);clearTimeout(diagT);diagT=setTimeout(()=>{try{localStorage.setItem('diag',JSON.stringify(DIAG))}catch(e){}},500)}catch(e){}}
+ if(DIAG.length>300)DIAG.splice(0,DIAG.length-300);localStorage.setItem('diag',JSON.stringify(DIAG))}catch(e){}}
+DIAG.push('— tocador aberto —');
 let needRender=false,userPaused=false,retries=0,switching=false,lastPos=-1,lastMove=Date.now(),recov=0;
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let off={name:'Tocador',tracks:[],playlists:[]};   /* official catalog, managed by the admin */
@@ -358,6 +359,7 @@ const eqSave=()=>{try{localStorage.setItem('eq',JSON.stringify(EQ))}catch(e){}};
 const fLbl=f=>f>=1000?(f/1000)+'k':String(f);
 const mkFilters=ctx=>EQF.map((f,i)=>{const b=ctx.createBiquadFilter();b.type=i===0?'lowshelf':i===9?'highshelf':'peaking';b.frequency.value=f;b.Q.value=1.4;return b});
 function eqApply(){
+ if(!VU.ctx&&((EQ.on&&EQ.g.some(x=>x))||EQ.boost))vuInit();
  if(!VU.flt)return;const t=VU.ctx.currentTime,mx=Math.max(0,...EQ.g);
  VU.flt.forEach((f,i)=>f.gain.setTargetAtTime(EQ.on?EQ.g[i]:0,t,.03));
  VU.pre.gain.setTargetAtTime(EQ.on?Math.pow(10,-mx*.6/20):1,t,.03);
@@ -439,13 +441,13 @@ const VU={ctx:null,an:[],buf:null,fb:null,real:false,zeroT:0,val:[0,0],led:[0,0]
 const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const isMob=isIOS||/Android|Mobile/i.test(navigator.userAgent);
 function vuInit(){
- if(VU.ctx||(isMob&&!EQ.on&&!EQ.boost))return;
+ if(VU.ctx||(isMob&&!(EQ.on&&EQ.g.some(x=>x))&&!EQ.boost))return;
  try{const C=window.AudioContext||window.webkitAudioContext;const ctx=new C();
   const src=ctx.createMediaElementSource(au),sp=ctx.createChannelSplitter(2),pre=ctx.createGain(),flt=mkFilters(ctx);
   const out=ctx.createGain();src.connect(pre);let n=pre;for(const f of flt){n.connect(f);n=f}VU.bst=mkBoost(ctx,n,out);out.connect(ctx.destination);out.connect(sp);VU.flt=flt;VU.pre=pre;
   VU.an=[0,1].map(i=>{const a=ctx.createAnalyser();a.fftSize=2048;a.smoothingTimeConstant=.6;sp.connect(a,i);return a});
   VU.buf=new Float32Array(2048);VU.fb=new Uint8Array(1024);VU.ctx=ctx;VU.real=true;eqApply();
-  ctx.onstatechange=()=>{if(ctx.state!=='running'&&ctx.state!=='closed'&&!au.paused)ctx.resume().catch(()=>{})};
+  ctx.onstatechange=()=>{dlog('motor de som',ctx.state);if(ctx.state!=='running'&&ctx.state!=='closed'&&!au.paused)ctx.resume().catch(()=>{})};
  }catch(e){VU.real=false}
 }
 ['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{if(VU.ctx&&VU.ctx.state!=='running')VU.ctx.resume().catch(()=>{})},true));
