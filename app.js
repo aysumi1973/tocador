@@ -138,7 +138,7 @@ function updNow(){
  $('#nowT').textContent=title;$('#carT').textContent=title;
  const sub=t?`${qi+1} de ${queue.length} · ${viewName()}`:'Toque em qualquer faixa da lista para começar.';
  $('#nowS').textContent=sub;$('#carS').textContent=t?`${qi+1} de ${queue.length}`:'';
- const pl=!au.paused;
+ const pl=BG.on?!BG.el.paused:!au.paused;
  document.body.classList.toggle('playing',pl);
  for(const b of [$('#bPlay'),$('#cPlay')]){b.innerHTML=ico(pl?'pause':'play');b.setAttribute('aria-label',pl?'Pausar':'Tocar')}
  $('#bShuf').classList.toggle('on',shuffle);$('#bShuf').setAttribute('aria-pressed',shuffle);
@@ -150,7 +150,13 @@ function updNow(){
  render();
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&needRender){needRender=false;updNow()}});
-try{const ms=navigator.mediaSession;if(ms){ms.setActionHandler('play',()=>{userPaused=false;intr.on=false;playSafe()});ms.setActionHandler('pause',()=>{userPaused=true;au.pause()});ms.setActionHandler('stop',()=>{userPaused=true;au.pause()});ms.setActionHandler('nexttrack',()=>next(false));ms.setActionHandler('previoustrack',prev);try{ms.setActionHandler('seekto',e=>{if(isFinite(e.seekTime))au.currentTime=e.seekTime})}catch(e){}}}catch(e){}
+try{const ms=navigator.mediaSession;if(ms){
+ ms.setActionHandler('play',()=>{userPaused=false;intr.on=false;if(BG.on)BG.el.play().catch(()=>{});else playSafe();updNow()});
+ ms.setActionHandler('pause',()=>{userPaused=true;(BG.on?BG.el:au).pause();updNow()});
+ ms.setActionHandler('stop',()=>{userPaused=true;(BG.on?BG.el:au).pause();updNow()});
+ ms.setActionHandler('nexttrack',()=>{if(BG.on){userPaused=false;bgStep(1)}else next(false)});
+ ms.setActionHandler('previoustrack',()=>{if(BG.on){userPaused=false;bgStep(-1)}else prev()});
+ try{ms.setActionHandler('seekto',e=>{if(isFinite(e.seekTime))(BG.on?BG.el:au).currentTime=e.seekTime})}catch(e){}}}catch(e){}
 let posT=0;au.addEventListener('timeupdate',()=>{const n=Date.now();if(n-posT<2000)return;posT=n;try{const d=au.duration;if(navigator.mediaSession&&navigator.mediaSession.setPositionState&&isFinite(d)&&d>0)navigator.mediaSession.setPositionState({duration:d,playbackRate:au.playbackRate||1,position:Math.min(d,au.currentTime)})}catch(e){}});
 au.addEventListener('play',updNow);au.addEventListener('pause',updNow);
 au.addEventListener('ended',()=>{if(!advancing){advancing=true;next(true)}});
@@ -170,16 +176,69 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&pendingPl
 au.addEventListener('playing',()=>{pendingPlay=false;retries=0;switching=false;clearTimeout(pfT);pfT=setTimeout(prefetchNext,4000)});
 /* Safety net, once per second: if a song reached its end and nothing moved on (some phones skip the
    'ended' signal or refuse the first play() with the screen locked), move on or try again. */
+/* ---------- keep-alive (Android) ----------
+   The report from a real phone showed the song "playing" in the background (time moving) but silent a few
+   seconds after a track change: during the switch Android drops the player's right to make sound in the
+   background. A tiny silent sound, looping without a break while the music plays, keeps that right for the
+   whole time. iPhone plays only one sound at a time, so this is Android only. */
+const KA={el:null,url:''};
+const isAndroid=/Android/i.test(navigator.userAgent);
+function kaEl(){if(!KA.el){const n=8000,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
+  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,16000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+  KA.url=URL.createObjectURL(new Blob([b],{type:'audio/wav'}));const a=new Audio(KA.url);a.loop=true;a.preload='auto';a.setAttribute('aria-hidden','true');KA.el=a}return KA.el}
+function kaSync(){if(!isAndroid)return;const want=!userPaused&&!!au.src&&(BG.on||!au.paused||switching);
+ const a=kaEl();if(want&&a.paused)a.play().catch(()=>{});else if(!want&&!a.paused)a.pause()}
+['play','playing','pause','emptied'].forEach(ev=>au.addEventListener(ev,()=>setTimeout(kaSync,0)));
+
+/* ---------- background mode ----------
+   With the equalizer or "som turbinado" on, the sound goes through the phone's sound engine (Web Audio),
+   and Android/iPhone stop that engine soon after the screen goes off. So when the page is hidden we hand the
+   song over to a plain player without effects, at the same point, and it keeps going through the list.
+   When the person comes back, the song returns to the main player with the effects. */
+const BG={on:false,el:null,retry:0};
+function bgEl(){if(!BG.el){const a=new Audio();a.preload='auto';
+ a.addEventListener('ended',()=>{dlog('2º plano: fim da música');bgStep(rep==='one'?0:1)});
+ a.addEventListener('error',()=>{if(BG.on&&a.src){dlog('2º plano: erro');setTimeout(()=>bgStep(1),800)}});
+ a.addEventListener('pause',()=>{if(BG.on)dlog('2º plano: pause',userPaused?'usuário':'')});
+ a.addEventListener('playing',()=>{if(BG.on){BG.retry=0;try{navigator.mediaSession.playbackState='playing'}catch(e){}}});
+ BG.el=a}return BG.el}
+async function toBg(){
+ if(BG.on||!isMob||!VU.ctx||au.paused||!au.src||(typeof SC!=='undefined'&&SC.on))return;
+ const a=bgEl(),pos=au.currentTime;a.src=au.currentSrc||au.src;
+ a.addEventListener('loadedmetadata',()=>{try{a.currentTime=pos}catch(e){}},{once:true});
+ BG.on=true;
+ try{await a.play()}catch(e){BG.on=false;dlog('2º plano recusado',e&&e.name);return}
+ try{a.currentTime=Math.max(pos,au.currentTime)}catch(e){}
+ au.pause();dlog('2º plano: sem efeitos');
+}
+function bgStep(dir){
+ if(!queue.length)return;qi=((qi+dir)%queue.length+queue.length)%queue.length;
+ const t=byId(queue[qi]);if(!t)return;
+ let src=t.mine?mineUrl(t.raw):t.src;
+ if(!t.mine&&PF.id===t.id&&PF.url){if(PF.cur)URL.revokeObjectURL(PF.cur);src=PF.url;PF.cur=PF.url;PF.id='';PF.url=''}
+ const a=BG.el;a.src=src;a.play().catch(e=>dlog('2º plano: play recusado',e&&e.name));BG.retry=Date.now()+4000;
+ dlog('2º plano: carregando',(t.title||'').slice(0,30));updNow();clearTimeout(pfT);pfT=setTimeout(prefetchNext,4000);
+}
+function fromBg(){
+ if(!BG.on)return;const a=BG.el,pos=a.currentTime,was=!a.paused,t=byId(queue[qi]);
+ BG.on=false;const go=was&&!userPaused;switching=go;lastMove=Date.now();au.src=a.currentSrc||a.src;
+ au.addEventListener('loadedmetadata',()=>{try{au.currentTime=pos}catch(e){}},{once:true});
+ if(go)playSafe();
+ a.pause();a.removeAttribute('src');try{a.load()}catch(e){}
+ if(t){lyLoad(t);envBuild(t)}updNow();dlog('2º plano: voltou com efeitos');
+}
+
 /* Only the person pauses on purpose (our buttons, the lock screen controls). Any other pause (a phone call,
    the screen going to sleep, another app taking the sound) is an interruption: we try to resume by ourselves,
    a few seconds later and then at growing intervals, for up to 30 minutes. */
 const intr={on:false,at:0,next:0,step:4000};
-au.addEventListener('pause',()=>{if(switching||userPaused||au.ended||(isFinite(au.duration)&&au.duration-au.currentTime<0.4))return;
+au.addEventListener('pause',()=>{if(BG.on||switching||userPaused||au.ended||(isFinite(au.duration)&&au.duration-au.currentTime<0.4))return;
  intr.on=true;intr.at=Date.now();intr.step=4000;intr.next=Date.now()+intr.step});
 au.addEventListener('playing',()=>{intr.on=false});
 function intrResume(){if(!intr.on||userPaused||!au.src||!au.paused)return;dlog('tentando voltar');intr.next=Date.now()+intr.step;intr.step=Math.min(30000,intr.step*1.6);
  if(VU.ctx&&VU.ctx.state!=='running')VU.ctx.resume().catch(()=>{});const p=au.play();if(p&&p.catch)p.catch(e=>dlog('volta recusada',e&&e.name))}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&intr.on){intr.step=4000;intrResume()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)toBg();else{fromBg();if(intr.on){intr.step=4000;intrResume()}}});
+window.addEventListener('pagehide',()=>toBg());
 window.addEventListener('focus',()=>{if(intr.on){intr.step=4000;intrResume()}});
 window.addEventListener('pageshow',()=>{if(intr.on)intrResume()});
 au.addEventListener('play',()=>{userPaused=false});
@@ -188,6 +247,8 @@ au.addEventListener('play',()=>{userPaused=false});
    the song was almost over, it moves on. And if the sound engine (equalizer / som turbinado) was put to
    sleep by the phone, it is woken up. */
 setInterval(()=>{
+ kaSync();
+ if(BG.on){const a=BG.el;if(a.paused&&!userPaused&&!a.ended&&Date.now()>=BG.retry){BG.retry=Date.now()+4000;a.play().catch(e=>dlog('2º plano: play recusado',e&&e.name))}return}
  if(VU.ctx&&VU.ctx.state!=='running'&&!au.paused)VU.ctx.resume().catch(()=>{});
  if(!au.src||advancing)return;
  const now=Date.now(),d=au.duration,c=au.currentTime;
