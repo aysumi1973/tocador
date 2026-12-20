@@ -6,6 +6,11 @@ const fmt=s=>{s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+':'+String(
 const ico=n=>`<svg><use href="#i-${n}"/></svg>`;
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const au=$('#au');
+/* Small diary of what the player did (kept only on this phone), so problems on a real phone can be seen. */
+const DIAG=(()=>{try{return JSON.parse(localStorage.getItem('diag')||'[]')}catch(e){return []}})();let diagT=0;
+function dlog(ev,extra){try{const d=new Date(),a=document.getElementById('au');
+ DIAG.push([d.toLocaleTimeString('pt-BR')+' '+(d.getDate())+'/'+(d.getMonth()+1),ev,a&&isFinite(a.currentTime)?a.currentTime.toFixed(0)+'s':'',document.hidden?'oculto':'visível',extra||''].filter(Boolean).join(' · '));
+ if(DIAG.length>300)DIAG.splice(0,DIAG.length-300);clearTimeout(diagT);diagT=setTimeout(()=>{try{localStorage.setItem('diag',JSON.stringify(DIAG))}catch(e){}},500)}catch(e){}}
 let needRender=false,userPaused=false,retries=0,switching=false,lastPos=-1,lastMove=Date.now(),recov=0;
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let off={name:'Tocador',tracks:[],playlists:[]};   /* official catalog, managed by the admin */
@@ -89,7 +94,8 @@ function buildQueue(startId){
 }
 function playId(id){buildQueue(id);load(true)}
 function load(go){
- const t=byId(queue[qi]);if(!t){stop();return}
+ const t=byId(queue[qi]);if(!t){dlog('sem música na fila');stop();return}
+ dlog('carregando',(t.title||'').slice(0,30)+(PF.id===t.id&&PF.url?' (pronta)':''));
  let src=t.mine?mineUrl(t.raw):t.src;
  if(PF.cur){URL.revokeObjectURL(PF.cur);PF.cur=''}
  if(!t.mine&&PF.id===t.id&&PF.url){src=PF.url;PF.cur=PF.url;PF.id='';PF.url=''}
@@ -147,11 +153,16 @@ try{const ms=navigator.mediaSession;if(ms){ms.setActionHandler('play',()=>{userP
 let posT=0;au.addEventListener('timeupdate',()=>{const n=Date.now();if(n-posT<2000)return;posT=n;try{const d=au.duration;if(navigator.mediaSession&&navigator.mediaSession.setPositionState&&isFinite(d)&&d>0)navigator.mediaSession.setPositionState({duration:d,playbackRate:au.playbackRate||1,position:Math.min(d,au.currentTime)})}catch(e){}});
 au.addEventListener('play',updNow);au.addEventListener('pause',updNow);
 au.addEventListener('ended',()=>{if(!advancing){advancing=true;next(true)}});
+['play','playing','ended','waiting','stalled','emptied'].forEach(ev=>au.addEventListener(ev,()=>dlog(ev)));
+au.addEventListener('pause',()=>dlog('pause',(userPaused?'usuário':'')+(switching?' troca':'')));
+au.addEventListener('error',()=>dlog('erro',au.error?'código '+au.error.code:''));
+document.addEventListener('visibilitychange',()=>dlog(document.hidden?'tela saiu':'tela voltou','EQ '+(EQ.on?'lig':'desl')+' turbo '+(EQ.boost?'lig':'desl')+(VU.ctx?' motor '+VU.ctx.state:'')));
+window.addEventListener('pagehide',()=>dlog('página escondida'));window.addEventListener('freeze',()=>dlog('página congelada'));window.addEventListener('resume',()=>dlog('página descongelada'));
 /* Phones (especially with the screen locked) may refuse to start a new song once the previous one has fully
    stopped. So we switch to the next song a moment before the end, while audio is still playing, and keep
    retrying if the phone refused. */
 let advancing=false,pendingPlay=false;
-function playSafe(){const p=au.play();if(p&&p.catch)p.then(()=>{pendingPlay=false}).catch(()=>{pendingPlay=true;if(!document.hidden)toast('Toque em ▶ para continuar.')})}
+function playSafe(){const p=au.play();if(p&&p.catch)p.then(()=>{pendingPlay=false}).catch(e=>{dlog('play recusado',e&&e.name);pendingPlay=true;if(!document.hidden)toast('Toque em ▶ para continuar.')})}
 au.addEventListener('timeupdate',()=>{const d=au.duration;
  if(!advancing&&rep!=='one'&&!au.paused&&isFinite(d)&&d>2&&d-au.currentTime<0.25){advancing=true;next(true)}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&pendingPlay&&au.src)playSafe()});
@@ -165,8 +176,8 @@ const intr={on:false,at:0,next:0,step:4000};
 au.addEventListener('pause',()=>{if(switching||userPaused||au.ended||(isFinite(au.duration)&&au.duration-au.currentTime<0.4))return;
  intr.on=true;intr.at=Date.now();intr.step=4000;intr.next=Date.now()+intr.step});
 au.addEventListener('playing',()=>{intr.on=false});
-function intrResume(){if(!intr.on||userPaused||!au.src||!au.paused)return;intr.next=Date.now()+intr.step;intr.step=Math.min(30000,intr.step*1.6);
- if(VU.ctx&&VU.ctx.state!=='running')VU.ctx.resume().catch(()=>{});const p=au.play();if(p&&p.catch)p.catch(()=>{})}
+function intrResume(){if(!intr.on||userPaused||!au.src||!au.paused)return;dlog('tentando voltar');intr.next=Date.now()+intr.step;intr.step=Math.min(30000,intr.step*1.6);
+ if(VU.ctx&&VU.ctx.state!=='running')VU.ctx.resume().catch(()=>{});const p=au.play();if(p&&p.catch)p.catch(e=>dlog('volta recusada',e&&e.name))}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&intr.on){intr.step=4000;intrResume()}});
 window.addEventListener('focus',()=>{if(intr.on){intr.step=4000;intrResume()}});
 window.addEventListener('pageshow',()=>{if(intr.on)intrResume()});
@@ -189,8 +200,8 @@ setInterval(()=>{
  const busy=(typeof seeking!=='undefined'&&seeking)||(typeof npSeeking!=='undefined'&&npSeeking)||(typeof SC!=='undefined'&&SC.on);
  if(now-lastMove>(switching?10000:8000)&&!busy&&!(au.paused&&pendingPlay&&!switching)){
   lastMove=now;
-  if((isFinite(d)&&d-c<12)||recov>=2){recov=0;advancing=true;next(true);return}
-  recov++;const pos=c,s=au.src;switching=true;au.src=s;
+  if((isFinite(d)&&d-c<12)||recov>=2){dlog('presa: pulando');recov=0;advancing=true;next(true);return}
+  dlog('presa: recarregando');recov++;const pos=c,s=au.src;switching=true;au.src=s;
   au.addEventListener('loadedmetadata',()=>{try{if(pos>0)au.currentTime=pos}catch(e){}},{once:true});
   playSafe();
  }
@@ -305,6 +316,16 @@ async function dlTrack(t,wav){
  }catch(e){console.error(e);toast('Não consegui baixar agora. Verifique a internet e tente de novo.')}
  finally{dlBusy=false}
 }
+
+/* ---------- player report ---------- */
+$('#diagBtn').onclick=async()=>{
+ const txt=['Tocador · '+navigator.userAgent,'Instalado: '+(matchMedia('(display-mode: standalone)').matches?'sim':'não')+' · EQ '+(EQ.on?'ligado':'desligado')+' · turbo '+(EQ.boost?'ligado':'desligado'),...DIAG.slice(-120).reverse()].join('\n');
+ const d=$('#dlg');$('#dlgH').textContent='Relatório do tocador';
+ $('#dlgB').innerHTML='<p style="margin:0 0 8px;color:var(--mut)">Os acontecimentos mais recentes aparecem primeiro. Tire um print ou toque em Copiar e mande para o Alex.</p><pre class="diag"></pre>';
+ $('#dlgB').querySelector('pre').textContent=txt;$('#dlgOk').textContent='Copiar';$('#dlgOk').classList.remove('danger');
+ const ok=await new Promise(res=>{const done=v=>{d.close();$('#dlgF').onsubmit=null;res(v)};$('#dlgF').onsubmit=e=>{e.preventDefault();done(true)};$('#dlgNo').onclick=()=>done(false);d.oncancel=()=>done(false);d.showModal()});
+ if(ok){try{await navigator.clipboard.writeText(txt);toast('Relatório copiado')}catch(e){toast('Não deu para copiar. Tire um print.')}}
+};
 
 /* ---------- own songs from the phone ---------- */
 const clean=n=>n.replace(/\.[^.]+$/,'').replace(/[_]+/g,' ').replace(/\s+/g,' ').trim()||'Sem nome';
