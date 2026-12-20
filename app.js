@@ -98,7 +98,7 @@ function load(go){
  if(go)playSafe();
  lyLoad(t);envBuild(t);updNow();swap('#nowT','#npT','.npDisc','.cdBox','.tape');
 }
-function stop(){au.pause();updNow()}
+function stop(){userPaused=true;au.pause();updNow()}
 /* The next official song is downloaded ahead of time while this one plays, so the switch is instant even
    with the screen off or another app open (no waiting for the network in the background). */
 const PF={id:'',url:'',cur:'',job:0};
@@ -123,7 +123,7 @@ function prev(){
 }
 function toggle(){
  if(!au.src){const l=curList();if(l.length)playId(shuffle?l[Math.floor(Math.random()*l.length)].id:l[0].id);return}
- au.paused?au.play().catch(()=>{}):au.pause();
+ if(au.paused){userPaused=false;intr.on=false;au.play().catch(()=>{})}else{userPaused=true;au.pause()}
 }
 function updNow(){
  const t=byId(queue[qi]);
@@ -143,7 +143,7 @@ function updNow(){
  render();
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&needRender){needRender=false;updNow()}});
-try{const ms=navigator.mediaSession;if(ms){ms.setActionHandler('play',()=>playSafe());ms.setActionHandler('pause',()=>au.pause());ms.setActionHandler('nexttrack',()=>next(false));ms.setActionHandler('previoustrack',prev);try{ms.setActionHandler('seekto',e=>{if(isFinite(e.seekTime))au.currentTime=e.seekTime})}catch(e){}}}catch(e){}
+try{const ms=navigator.mediaSession;if(ms){ms.setActionHandler('play',()=>{userPaused=false;intr.on=false;playSafe()});ms.setActionHandler('pause',()=>{userPaused=true;au.pause()});ms.setActionHandler('stop',()=>{userPaused=true;au.pause()});ms.setActionHandler('nexttrack',()=>next(false));ms.setActionHandler('previoustrack',prev);try{ms.setActionHandler('seekto',e=>{if(isFinite(e.seekTime))au.currentTime=e.seekTime})}catch(e){}}}catch(e){}
 let posT=0;au.addEventListener('timeupdate',()=>{const n=Date.now();if(n-posT<2000)return;posT=n;try{const d=au.duration;if(navigator.mediaSession&&navigator.mediaSession.setPositionState&&isFinite(d)&&d>0)navigator.mediaSession.setPositionState({duration:d,playbackRate:au.playbackRate||1,position:Math.min(d,au.currentTime)})}catch(e){}});
 au.addEventListener('play',updNow);au.addEventListener('pause',updNow);
 au.addEventListener('ended',()=>{if(!advancing){advancing=true;next(true)}});
@@ -158,7 +158,18 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&pendingPl
 au.addEventListener('playing',()=>{pendingPlay=false;retries=0;switching=false;clearTimeout(pfT);pfT=setTimeout(prefetchNext,4000)});
 /* Safety net, once per second: if a song reached its end and nothing moved on (some phones skip the
    'ended' signal or refuse the first play() with the screen locked), move on or try again. */
-au.addEventListener('pause',()=>{if(switching)return;if(!au.ended&&!(isFinite(au.duration)&&au.duration-au.currentTime<0.4))userPaused=true});
+/* Only the person pauses on purpose (our buttons, the lock screen controls). Any other pause (a phone call,
+   the screen going to sleep, another app taking the sound) is an interruption: we try to resume by ourselves,
+   a few seconds later and then at growing intervals, for up to 30 minutes. */
+const intr={on:false,at:0,next:0,step:4000};
+au.addEventListener('pause',()=>{if(switching||userPaused||au.ended||(isFinite(au.duration)&&au.duration-au.currentTime<0.4))return;
+ intr.on=true;intr.at=Date.now();intr.step=4000;intr.next=Date.now()+intr.step});
+au.addEventListener('playing',()=>{intr.on=false});
+function intrResume(){if(!intr.on||userPaused||!au.src||!au.paused)return;intr.next=Date.now()+intr.step;intr.step=Math.min(30000,intr.step*1.6);
+ if(VU.ctx&&VU.ctx.state!=='running')VU.ctx.resume().catch(()=>{});const p=au.play();if(p&&p.catch)p.catch(()=>{})}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&intr.on){intr.step=4000;intrResume()}});
+window.addEventListener('focus',()=>{if(intr.on){intr.step=4000;intrResume()}});
+window.addEventListener('pageshow',()=>{if(intr.on)intrResume()});
 au.addEventListener('play',()=>{userPaused=false});
 /* Also catches a song that is "playing" but whose time stopped moving (internet dropped in the background,
    the phone froze the download): after 8 s it reloads the song where it was, and if that fails twice, or
@@ -171,6 +182,7 @@ setInterval(()=>{
  if(c!==lastPos){lastPos=c;lastMove=now}
  if(au.paused&&!switching){lastMove=now}
  if(userPaused&&!switching)return;
+ if(intr.on&&au.paused&&!switching){if(Date.now()-intr.at>30*60000)intr.on=false;else if(Date.now()>=intr.next)intrResume();return}
  const atEnd=au.ended||(isFinite(d)&&d>2&&c>=d-0.15);
  if(atEnd){advancing=true;next(true);return}
  if((pendingPlay||switching)&&au.paused&&retries<30){retries++;playSafe()}
@@ -254,13 +266,13 @@ async function menu(t){
   toast('Apagando…');
   try{await ghDeleteTrack(t.id.slice(2));
    off.tracks=off.tracks.filter(x=>'o:'+x.id!==t.id);off.playlists.forEach(pl=>pl.ids=(pl.ids||[]).filter(i=>'o:'+i!==t.id));
-   if(queue[qi]===t.id){au.pause();au.removeAttribute('src')}
+   if(queue[qi]===t.id){userPaused=true;au.pause();au.removeAttribute('src')}
    rebuild();queue=queue.filter(byId);updNow();toast('Música apagada. Em cerca de 1 minuto some para todos.')}
   catch(e){console.error(e);toast(e&&e.status===401?'Sua chave de administrador venceu. Entre de novo na área do administrador.':'Não consegui apagar agora. Tente de novo.')}
  }
  else if(res==='del'){
   if(!await ask({title:'Apagar "'+(t.title||'esta música')+'" deste celular?',body:'Ela some só deste aparelho. Não dá para desfazer.',ok:'Apagar',danger:true}))return;
-  if(queue[qi]===t.id){au.pause();au.removeAttribute('src')}
+  if(queue[qi]===t.id){userPaused=true;au.pause();au.removeAttribute('src')}
   for(const l of myLists)l.ids=l.ids.filter(x=>x!==t.id);saveLists();
   await IDB.del(t.raw.id);if(urls[t.raw.id]){URL.revokeObjectURL(urls[t.raw.id]);delete urls[t.raw.id]}
   await loadMine();toast('Música apagada deste celular');
